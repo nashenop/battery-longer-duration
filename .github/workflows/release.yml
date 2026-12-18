@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: publish-module
+  cancel-in-progress: true
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -18,22 +22,27 @@ jobs:
       - uses: actions/checkout@v4
       - name: Rebuild the zip from parts
         run: |
+          set -e
+          test -f .release/part-07
           mkdir -p dist
-          cat .release/part-* | tr -d '\n\r' | base64 -d > dist/battery_longer_duration-v1.0.0.zip
-          echo "476a29fd250eb90eb6b0878ad5f86b7aba669e10287558a94e9c9dd531af045a  dist/battery_longer_duration-v1.0.0.zip" | sha256sum -c -
+          cat .release/part-* | tr -d '\n\r ' | base64 -d > dist/battery_longer_duration-v1.0.1.zip
+          echo "d851e9ea6295e90775f5f1a999e2bf079de1454b8e5392240d000eca72be3e10  dist/battery_longer_duration-v1.0.1.zip" | sha256sum -c -
+          rm -f dist/battery_longer_duration-v1.0.0.zip
+          unzip -o -q dist/battery_longer_duration-v1.0.1.zip -d module
           ls -l dist
-      - name: Publish release v1.0.0
+      - name: Publish release v1.0.1
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: Battery Longer Duration v1.0.0
-          files: dist/battery_longer_duration-v1.0.0.zip
+          tag_name: v1.0.1
+          name: Battery Longer Duration v1.0.1
+          files: dist/battery_longer_duration-v1.0.1.zip
           overwrite_files: true
-      - name: Commit the zip and remove the parts
+      - name: Commit the zip, sources and remove the parts
         run: |
+          set -e
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add dist/battery_longer_duration-v1.0.0.zip
+          git add dist module
           git rm -r -q .release
-          git commit -m "Add battery_longer_duration-v1.0.0.zip"
+          git commit -m "Publish battery_longer_duration-v1.0.1.zip and full module sources"
           git push
