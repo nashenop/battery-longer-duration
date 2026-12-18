@@ -3,7 +3,19 @@
 
   // ---------- module paths ----------
   const MODULE_ID = "battery_longer_duration";
-  const SCRIPT = `/data/adb/modules/${MODULE_ID}/bin/tweaks.sh`;
+
+  // Find the module folder and run the controller there. A module that is
+  // installed but not yet rebooted can be in modules_update. Also send error
+  // text to stdout, so a sync bridge still shows why a command failed.
+  function modCmd(args) {
+    return (
+      "PATH=/system/bin:/system/xbin:/vendor/bin:/sbin:$PATH; " +
+      `M=/data/adb/modules/${MODULE_ID}; ` +
+      `[ -f "$M/bin/tweaks.sh" ] || M=/data/adb/modules_update/${MODULE_ID}; ` +
+      `[ -f "$M/bin/tweaks.sh" ] || { echo "ERR bin/tweaks.sh is not in /data/adb/modules/${MODULE_ID} or /data/adb/modules_update/${MODULE_ID}"; exit 1; }; ` +
+      `/system/bin/sh "$M/bin/tweaks.sh" ${args} 2>&1`
+    );
+  }
 
   // ---------- estimate model ----------
   const BASE_MINUTES = 750; // 12h 30m with no extra savings
@@ -368,15 +380,15 @@
       out = "ERR " + errText(e);
     }
     out = String(out || "").trim();
-    return { out, ok: /(^|\n)OK\b/.test(out) };
+    return { out, ok: /(^|\r?\n)OK\b/.test(out) };
   }
 
   function runTweak(id, want) {
-    return run(`sh ${SCRIPT} ${want ? "on" : "off"} ${id}`);
+    return run(modCmd(`${want ? "on" : "off"} ${id}`));
   }
 
   async function loadState() {
-    const r = await run(`sh ${SCRIPT} list`);
+    const r = await run(modCmd("list"));
     if (!r.ok) return r;
     r.out.split("\n").forEach((line) => {
       const m = line.trim().match(/^([a-z0-9]+)=(on|off)$/);
@@ -386,8 +398,14 @@
   }
 
   function errorText(r) {
-    const m = r.out.match(/ERR\s+(.+)/);
-    return m ? m[1] : "Tweak failed";
+    const m = r.out.match(/ERR\s+([^\r\n]+)/);
+    if (m) return m[1].trim();
+    // No ERR line: show the first line the phone sent, not a generic text.
+    const line = String(r.out || "")
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)[0];
+    return line ? line.slice(0, 160) : "Tweak failed (root sent an empty answer)";
   }
 
   // ---------- helpers ----------
@@ -580,7 +598,7 @@
       ping(bridgeErr || ("No root bridge. " + HINT));
       return;
     }
-    const r = await run(`sh ${SCRIPT} reset`);
+    const r = await run(modCmd("reset"));
     if (!r.ok) {
       ping(errorText(r));
       return;

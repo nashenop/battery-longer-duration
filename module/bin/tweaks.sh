@@ -3,6 +3,10 @@
 # Usage: tweaks.sh on <id> | off <id> | list | reset | apply-all | revert-all | status
 # Every action prints a final line that starts with OK or ERR so the Web UI can read it.
 
+# Use the normal system tools even if the caller has a small PATH.
+PATH=/system/bin:/system/xbin:/vendor/bin:/sbin:$PATH
+export PATH
+
 DATA=${BLD_DATA:-/data/adb/battery_longer_duration}
 STATE="$DATA/state.conf"
 LOG="$DATA/tweaks.log"
