@@ -1,0 +1,19 @@
+#!/system/bin/sh
+# Magisk / KernelSU / APatch installer script.
+
+if [ "$BOOTMODE" != true ]; then
+  abort "! Install from the Magisk, KernelSU or APatch app, not from recovery."
+fi
+
+if [ "$API" -lt 33 ]; then
+  abort "! This module is made for Android 13 (One UI 5.1) or newer."
+fi
+
+ui_print "- Installing Battery Longer Duration"
+ui_print "- Web UI: open it from your root manager (WebUI X, MMRL or KernelSU)"
+
+set_perm_recursive "$MODPATH" 0 0 0755 0644
+set_perm "$MODPATH/bin/tweaks.sh" 0 0 0755
+set_perm "$MODPATH/service.sh" 0 0 0755
+set_perm "$MODPATH/action.sh" 0 0 0755
+set_perm "$MODPATH/uninstall.sh" 0 0 0755
