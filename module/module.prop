@@ -1,0 +1,6 @@
+id=battery_longer_duration
+name=Battery Longer Duration
+version=v1.0.0
+versionCode=1
+author=you
+description=One UI 5.1 battery tweaks with a WebView UI. Switches run real root commands. Saved tweaks apply again at boot. Open the Web UI from your root manager (WebUI X, MMRL, KernelSU, APatch).
