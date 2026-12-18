@@ -1,24 +1,40 @@
-name: Build module zip
+name: Publish module zip
 
 on:
   push:
     branches: [main]
+    paths:
+      - '.release/**'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build zip
-        run: bash build.sh
-      - name: Publish release
+      - name: Rebuild the zip from parts
+        run: |
+          mkdir -p dist
+          cat .release/part-* > /tmp/bld.b64
+          base64 -d /tmp/bld.b64 > dist/battery_longer_duration-v1.0.0.zip
+          echo "476a29fd250eb90eb6b0878ad5f86b7aba669e10287558a94e9c9dd531af045a  dist/battery_longer_duration-v1.0.0.zip" | sha256sum -c -
+          ls -l dist
+      - name: Publish release v1.0.0
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0
           name: Battery Longer Duration v1.0.0
           files: dist/battery_longer_duration-v1.0.0.zip
           overwrite_files: true
+      - name: Commit the zip and remove the parts
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add dist/battery_longer_duration-v1.0.0.zip
+          git rm -r -q .release
+          git commit -m "Add battery_longer_duration-v1.0.0.zip"
+          git push
