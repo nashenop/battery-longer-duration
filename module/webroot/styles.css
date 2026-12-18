@@ -329,6 +329,11 @@ body.dark .option.root.on .opt-icon { background: #3a1a1a; color: #ff7b7b; }
 .option.sys.on .opt-icon { background: #fff1d6; color: #b86e00; }
 body.dark .option.sys.on .opt-icon { background: #3a2a10; color: #ffc14d; }
 .option.sys .switch:checked { background: #e08e00; }
+/* Performance tweaks */
+.badge.perf { background: #7c5cff; }
+.option.perf.on .opt-icon { background: #ece7ff; color: #5b3df5; }
+body.dark .option.perf.on .opt-icon { background: #241d44; color: #b3a1ff; }
+.option.perf .switch:checked { background: #6c4df0; }
 .warn {
   padding: 4px 14px 12px;
   font-size: 12px;

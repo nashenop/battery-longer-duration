@@ -185,6 +185,15 @@
       icon: ICON.chip,
     },
     {
+      id: "cpucap",
+      title: "Cap the CPU top speed at 80%",
+      subtitle: "Each CPU cluster can use at most 80% of its top frequency. Saves power. Heavy tasks take a bit longer.",
+      minutes: 30,
+      on: false,
+      cmd: "echo <max freq × 0.8> > .../scaling_max_freq",
+      icon: ICON.gauge,
+    },
+    {
       id: "dqa",
       title: "Turn off Samsung error reports",
       subtitle: "Stops DQA (Device Quality Agent), a Samsung background service that collects logs.",
@@ -195,13 +204,62 @@
     },
   ];
 
-  const ALL = [...SETTINGS, ...ROOT, ...SYSTEM];
+  const PERF = [
+    {
+      id: "noanim",
+      title: "No animations",
+      subtitle: "Sets the three animation scales to 0. Screens open at once. The phone feels faster.",
+      minutes: 0,
+      on: false,
+      cmd: "settings put global window_animation_scale 0.0",
+      icon: ICON.lines,
+    },
+    {
+      id: "compile",
+      title: "Compile all apps for speed",
+      subtitle: "One-shot: compiles every app ahead of time in the background. Apps start faster. Uses more storage.",
+      minutes: 0,
+      on: false,
+      cmd: "cmd package compile -m speed -a",
+      icon: ICON.check,
+    },
+    {
+      id: "readahead",
+      title: "Faster storage reads",
+      subtitle: "A kernel setting (read_ahead_kb = 512). The phone reads bigger blocks from storage, so apps load faster.",
+      minutes: 0,
+      on: false,
+      cmd: "echo 512 > /sys/block/sda/queue/read_ahead_kb",
+      icon: ICON.disk,
+    },
+    {
+      id: "swappiness",
+      title: "Keep apps in RAM",
+      subtitle: "Lower swap use (vm.swappiness = 10). The phone swaps memory to storage less, so apps stay fast.",
+      minutes: 0,
+      on: false,
+      cmd: "echo 10 > /proc/sys/vm/swappiness",
+      icon: ICON.chip,
+    },
+    {
+      id: "gpu",
+      title: "Fast GPU mode",
+      subtitle: "Sets the Qualcomm GPU governor to performance. Games run smoother. Uses more battery. Does nothing on other chips.",
+      minutes: 0,
+      on: false,
+      cmd: "echo performance > /sys/class/kgsl/kgsl-3d0/devfreq/governor",
+      icon: ICON.gauge,
+    },
+  ];
+
+  const ALL = [...SETTINGS, ...ROOT, ...SYSTEM, ...PERF];
   const state = {};
 
   const $ = (id) => document.getElementById(id);
   const optionsEl = $("options");
   const rootEl = $("rootOptions");
   const sysEl = $("systemOptions");
+  const perfEl = $("perfOptions");
   const ringEl = $("ringProgress");
   const durationEl = $("duration");
   const gainChip = $("gainChip");
@@ -420,7 +478,7 @@
   }
 
   function extraMinutes() {
-    return sumMinutes(SETTINGS) + sumMinutes(ROOT) + sumMinutes(SYSTEM);
+    return sumMinutes(SETTINGS) + sumMinutes(ROOT) + sumMinutes(SYSTEM) + sumMinutes(PERF);
   }
 
   function ping(msg) {
@@ -499,7 +557,7 @@
 
       const gain = document.createElement("span");
       gain.className = "opt-gain";
-      gain.textContent = `+${fmt(opt.minutes)}`;
+      gain.textContent = opt.minutes > 0 ? `+${fmt(opt.minutes)}` : "Fast";
 
       const sw = document.createElement("input");
       sw.type = "checkbox";
@@ -510,6 +568,10 @@
         const want = sw.checked;
         if (!(await setTweak(opt, want, sw, li))) return;
         if (opt.id === "dark") syncChips();
+        if (opt.id === "anim" || opt.id === "noanim") {
+          if (want) state[opt.id === "anim" ? "noanim" : "anim"] = false;
+          rebuild();
+        }
         render(true);
         ping(want ? `${opt.title} on` : `${opt.title} off`);
       });
@@ -523,6 +585,7 @@
     buildList(SETTINGS, optionsEl, "set");
     buildList(ROOT, rootEl, "root");
     buildList(SYSTEM, sysEl, "sys");
+    buildList(PERF, perfEl, "perf");
   }
 
   function syncChips() {
@@ -538,7 +601,7 @@
   function render(pop) {
     const extra = extraMinutes();
     const total = BASE_MINUTES + extra;
-    const rootGain = sumMinutes(ROOT) + sumMinutes(SYSTEM);
+    const rootGain = sumMinutes(ROOT) + sumMinutes(SYSTEM) + sumMinutes(PERF);
 
     durationEl.textContent = fmt(total);
     gainText.textContent = rootGain > 0

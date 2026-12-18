@@ -11,7 +11,7 @@ DATA=${BLD_DATA:-/data/adb/battery_longer_duration}
 STATE="$DATA/state.conf"
 LOG="$DATA/tweaks.log"
 
-ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa"
+ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile"
 DEFAULT_ON="power adaptive sleep dark bright"
 BLOAT="com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.app.spage"
 DQA="com.samsung.android.dqagent"
@@ -75,6 +75,16 @@ apply_smart() {
       for k in window_animation_scale transition_animation_scale animator_duration_scale; do
         settings put global "$k" "$val" || return 1
       done
+      # Reduce animations and No animations change the same keys. Keep one on.
+      [ "$want" = "on" ] && set_state noanim off
+      ;;
+    noanim)
+      val=1.0
+      [ "$want" = "on" ] && val=0.0
+      for k in window_animation_scale transition_animation_scale animator_duration_scale; do
+        settings put global "$k" "$val" || return 1
+      done
+      [ "$want" = "on" ] && set_state anim off
       ;;
     hz60)
       if [ "$want" = "on" ]; then
@@ -191,6 +201,82 @@ apply_smart() {
         pm disable-user --user 0 "$DQA" >/dev/null 2>&1 || return 1
       else
         pm enable --user 0 "$DQA" >/dev/null 2>&1 || return 1
+      fi
+      ;;
+    cpucap)
+      if [ "$want" = "on" ]; then
+        # Save the current maximum frequency of each CPU cluster once.
+        if [ ! -f "$DATA/cpucap.orig" ]; then
+          : > "$DATA/cpucap.orig"
+          for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_max_freq; do
+            [ -f "$f" ] || continue
+            echo "$(basename "$(dirname "$f")")=$(cat "$f")" >> "$DATA/cpucap.orig"
+          done
+        fi
+        [ -s "$DATA/cpucap.orig" ] || return 1
+        wrote=0
+        while IFS='=' read -r pol max; do
+          [ -n "$pol" ] && [ -n "$max" ] || continue
+          f="/sys/devices/system/cpu/cpufreq/$pol/scaling_max_freq"
+          [ -f "$f" ] || continue
+          echo $((max * 80 / 100)) > "$f" 2>/dev/null && wrote=1
+        done < "$DATA/cpucap.orig"
+        [ "$wrote" = 1 ] || return 1
+      else
+        if [ -f "$DATA/cpucap.orig" ]; then
+          while IFS='=' read -r pol max; do
+            [ -n "$pol" ] && [ -n "$max" ] || continue
+            echo "$max" > "/sys/devices/system/cpu/cpufreq/$pol/scaling_max_freq" 2>/dev/null
+          done < "$DATA/cpucap.orig"
+          rm -f "$DATA/cpucap.orig"
+        fi
+      fi
+      ;;
+    gpu)
+      f=/sys/class/kgsl/kgsl-3d0/devfreq/governor
+      [ -f "$f" ] || return 1
+      if [ "$want" = "on" ]; then
+        [ -f "$DATA/gpu.orig" ] || cat "$f" > "$DATA/gpu.orig" 2>/dev/null
+        echo performance > "$f" 2>/dev/null || return 1
+      else
+        if [ -f "$DATA/gpu.orig" ]; then
+          echo "$(cat "$DATA/gpu.orig")" > "$f" 2>/dev/null
+          rm -f "$DATA/gpu.orig"
+        fi
+      fi
+      ;;
+    swappiness)
+      f=/proc/sys/vm/swappiness
+      [ -f "$f" ] || return 1
+      if [ "$want" = "on" ]; then
+        [ -f "$DATA/swappiness.orig" ] || cat "$f" > "$DATA/swappiness.orig" 2>/dev/null
+        echo 10 > "$f" 2>/dev/null || return 1
+      else
+        if [ -f "$DATA/swappiness.orig" ]; then
+          echo "$(cat "$DATA/swappiness.orig")" > "$f" 2>/dev/null
+          rm -f "$DATA/swappiness.orig"
+        else
+          echo 100 > "$f" 2>/dev/null || return 1
+        fi
+      fi
+      ;;
+    readahead)
+      wrote=0
+      for f in /sys/block/*/queue/read_ahead_kb; do
+        [ -f "$f" ] || continue
+        case "$f" in *loop*|*ram*|*zram*) continue ;; esac
+        if [ "$want" = "on" ]; then
+          echo 512 > "$f" 2>/dev/null && wrote=1
+        else
+          echo 128 > "$f" 2>/dev/null && wrote=1
+        fi
+      done
+      [ "$wrote" = 1 ] || return 1
+      ;;
+    compile)
+      if [ "$want" = "on" ]; then
+        # One-shot job. It runs in the background and needs no revert.
+        nohup sh -c 'cmd package compile -m speed -a' >/dev/null 2>&1 &
       fi
       ;;
     *)
