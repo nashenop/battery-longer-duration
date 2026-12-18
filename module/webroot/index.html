@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f4f8" />
+  <title>Battery Longer Duration — One UI 5.1</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="phone" id="phone">
+    <header class="statusbar" aria-hidden="true">
+      <span id="clock">9:41</span>
+      <span class="status-icons">
+        <svg viewBox="0 0 24 16" width="17" height="12"><path fill="currentColor" d="M1 12h3V4H1v8zm5 0h3V2H6v10zm5 0h3V5h-3v7zm5 0h3V0h-3v12z"/></svg>
+        <svg viewBox="0 0 24 16" width="17" height="12"><path fill="currentColor" d="M12 14.5 1 5.2C4 2.8 7.7 1.5 12 1.5s8 1.3 11 3.7L12 14.5z"/></svg>
+        <svg viewBox="0 0 26 14" width="22" height="12"><rect x="1" y="1" width="21" height="12" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="3.5" width="16" height="7" rx="1.6" fill="currentColor"/><rect x="23.5" y="4.5" width="2" height="5" rx="1" fill="currentColor"/></svg>
+      </span>
+    </header>
+
+    <section class="hero">
+      <div class="hero-top">
+        <div>
+          <p class="eyebrow">One UI 5.1 · Magisk module</p>
+          <h1>Battery</h1>
+        </div>
+        <button class="icon-btn" id="resetBtn" type="button" aria-label="Reset choices" title="Reset">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+        </button>
+      </div>
+
+      <div class="bridge" id="bridgeBar" role="status">
+        <span class="dot"></span>
+        <span id="bridgeText">Checking root…</span>
+      </div>
+
+      <div class="battery-card" role="img" aria-label="Battery level">
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 200 200">
+            <circle class="ring-track" cx="100" cy="100" r="86" />
+            <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="86" />
+          </svg>
+          <div class="ring-center">
+            <svg class="bolt" viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+            <span class="percent"><span id="percent">100</span><small>%</small></span>
+            <span class="ring-label">Remaining</span>
+          </div>
+        </div>
+        <div class="duration">
+          <span class="duration-value" id="duration">12h 30m</span>
+          <span class="duration-note" id="durationNote">Estimated time left</span>
+        </div>
+        <div class="gain-chip" id="gainChip">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+          <span id="gainText">+0m longer than default</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="quick" aria-label="Quick toggles">
+      <button class="quick-chip" id="darkChip" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M20.3 14.6A8.5 8.5 0 0 1 9.4 3.7 8.5 8.5 0 1 0 20.3 14.6z"/></svg>
+        Dark mode
+      </button>
+      <button class="quick-chip" id="brightChip" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5h-1v3h2V3h-1zm0 16h-1v3h2v-3h-1zM2 11v2h3v-2H2zm17 0v2h3v-2h-3zM4.9 6.3 3.5 7.7l2.1 2.1 1.4-1.4-2.1-2.1zm12.6 8.5-1.4 1.4 2.1 2.1 1.4-1.4-2.1-2.1zm2.1-8.5-2.1 2.1 1.4 1.4 2.1-2.1-1.4-1.4zM7.1 14.8l-2.1 2.1 1.4 1.4 2.1-2.1-1.4-1.4z"/></svg>
+        Adaptive brightness
+      </button>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Battery longer duration</h2>
+        <p>Each switch runs a real command on your phone. The estimate updates as you go.</p>
+      </div>
+      <ul class="options" id="options"></ul>
+    </section>
+
+    <section class="card root-card" aria-labelledby="rootTitle">
+      <div class="card-head">
+        <h2 id="rootTitle">Root tweaks <span class="badge">ROOT</span></h2>
+        <p>These need root. Saved tweaks run again at boot from service.sh. Tap a command to copy it.</p>
+      </div>
+      <ul class="options" id="rootOptions"></ul>
+    </section>
+
+    <section class="card sys-card" aria-labelledby="sysTitle">
+      <div class="card-head">
+        <h2 id="sysTitle">System tweaks <span class="badge sys">SYSTEM</span></h2>
+        <p>build.prop flags, kernel settings and system services. Each needs root. To keep one running in the foreground, put its command in /data/adb/service.d/99-battery.sh.</p>
+      </div>
+      <ul class="options" id="systemOptions"></ul>
+      <p class="warn">Wrong values can slow the phone or stop it from booting. Change one tweak at a time.</p>
+    </section>
+
+    <section class="card tip">
+      <h2>Tip</h2>
+      <p id="tipText">Turn on Power saving mode to get the biggest gain.</p>
+    </section>
+
+    <footer class="foot">
+      <p>Estimates are based on typical use. Real time may vary.</p>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
