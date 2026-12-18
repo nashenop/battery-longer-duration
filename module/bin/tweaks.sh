@@ -226,10 +226,11 @@ case "$1" in
     fi
     ;;
   list)
-    echo "OK list"
+    # The OK line goes last: the sync root bridge keeps only the last line.
     for id in $ALL_IDS; do
       echo "$id=$(get_state "$id")"
     done
+    echo "OK list"
     ;;
   reset)
     for id in $ALL_IDS; do
@@ -259,11 +260,11 @@ case "$1" in
     echo "OK revert-all"
     ;;
   status)
-    echo "OK status"
     for id in $ALL_IDS; do
       echo "$id=$(get_state "$id")"
     done
     echo "battery=$(dumpsys battery 2>/dev/null | grep -E 'level|status' | tr '\n' ' ')"
+    echo "OK status"
     ;;
   *)
     echo "ERR usage: tweaks.sh on|off <id> | list | reset | apply-all | revert-all | status"

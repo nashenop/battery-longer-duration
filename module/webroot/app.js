@@ -221,10 +221,12 @@
   // ---------- root bridge (KernelSU / WebUI X / MMRL / APatch) ----------
   // These managers inject window.ksu.exec, which runs a command as root.
   // The same call can work in three ways:
-  //   1. sync:    ksu.exec(cmd) returns the output string or an object.
-  //   2. promise: ksu.exec(cmd) returns a Promise of the output.
-  //   3. callback: ksu.exec(cmd, "fnName") calls window[fnName](code, stdout, stderr).
-  // The code tries all three. If none answers, it shows a clear error.
+  //   1. callback: ksu.exec(cmd, "fnName") calls window[fnName](code, stdout, stderr).
+  //      This gives the full stdout and the exit code.
+  //   2. sync:     ksu.exec(cmd) returns the output string or an object.
+  //      KernelSU sync exec returns only the LAST line of output.
+  //   3. promise:  ksu.exec(cmd) returns a Promise of the output.
+  // The code tries the callback style first. If none answers, it shows a clear error.
 
   const HINT = "Open this page from WebUI X, MMRL, KernelSU or APatch and give it root permission.";
   const CALL_TIMEOUT = 15000;
@@ -294,7 +296,7 @@
     return new Promise((resolve) => {
       let done = false;
       let timer = null;
-      let retryTimer = null;
+      let fallbackTimer = null;
       let cbName = "";
       const clearCb = () => {
         if (!cbName) return;
@@ -305,7 +307,7 @@
         if (done) return;
         done = true;
         clearTimeout(timer);
-        clearTimeout(retryTimer);
+        clearTimeout(fallbackTimer);
         clearCb();
         resolve(String(out == null ? "" : out));
       };
@@ -317,8 +319,12 @@
       // (exitCode, stdout, stderr).
       cbName = "__bld_cb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
       window[cbName] = (code, out, err) => {
-        if (code) finish("ERR " + (err || out || "exit code " + code));
-        else finish(out || "");
+        if (code) {
+          const msg = String(err || out || "exit code " + code).trim();
+          finish(/^ERR\b/m.test(msg) ? msg : "ERR " + msg);
+        } else {
+          finish(out || "");
+        }
       };
 
       const settle = (r) => {
@@ -332,42 +338,35 @@
         return true;
       };
 
-      // 1. Call without a callback. Sync and promise bridges answer here.
-      let r = undefined;
-      let err = null;
-      let threw = false;
+      // 1. Callback style: exec(cmd, callbackName). Real managers return
+      //    null here and call the callback later with the full stdout.
+      let accepted = false;
       try {
-        r = bridgeObj.exec(cmd);
+        if (settle(bridgeObj.exec(cmd, cbName))) return;
+        accepted = true;
       } catch (e) {
-        threw = true;
-        err = e;
-      }
-      if (!threw && settle(r)) return;
-
-      // 2. Call with a callback name. Callback bridges answer here.
-      try {
-        r = bridgeObj.exec(cmd, cbName);
-      } catch (e) {
+        // Some bridges want an options argument before the callback name.
         try {
-          r = bridgeObj.exec(cmd, "{}", cbName);
+          if (settle(bridgeObj.exec(cmd, "{}", cbName))) return;
+          accepted = true;
         } catch (e2) {
-          finish("ERR " + errText(err || e || e2));
-          return;
+          // Callback style is not supported. Use the sync style below.
         }
       }
-      if (settle(r)) return;
 
-      // 3. Some bridges want an options string before the callback name.
-      // Wait a short time for style 2 first, so a working bridge runs once.
-      retryTimer = setTimeout(() => {
+      // 2. Sync style: exec(cmd). A bridge that returns the full output works
+      //    here. KernelSU returns only the last line, so try it only when the
+      //    callback style was refused, or after a short wait.
+      const trySync = () => {
         if (done) return;
         try {
-          const r3 = bridgeObj.exec(cmd, "{}", cbName);
-          settle(r3);
-        } catch (e3) {
-          // The callback from style 2 may still arrive. The timer stops it.
+          if (settle(bridgeObj.exec(cmd))) return;
+        } catch (e) {
+          // Keep waiting for the callback. The main timer shows the error.
         }
-      }, 1000);
+      };
+      if (!accepted) trySync();
+      else fallbackTimer = setTimeout(trySync, 6000);
     });
   }
 
