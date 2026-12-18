@@ -20,22 +20,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check the parts
+        run: |
+          set -e
+          sha256sum -c <<'EOF'
+          7d6da7a29afcf3f912b8cce9111ea94901b1af8116f69fdddc9aa6a6de03a9ca  .release/part-00
+          62cb0e33c6c43dc615706fa98baf48bc0f5e2dd2ae6f112e6adea8d12f985bfb  .release/part-01
+          049eef3823718c93288c48508fc2403bf2f494d4cf5bcb5f08ea841a8d9b5ebd  .release/part-02
+          4b2ba9fa77730b858af8ed2988d1a401b45eaf20ae27706fba7aafbc7698a5d6  .release/part-03
+          36223b0e42c97e2fe12e42cddc7205363f350006e4394999b96eab46fce3da30  .release/part-04
+          320bba492cd68a4a36c63196f0d5d6810877f52bafc66a451ea5f1d8e025a05c  .release/part-05
+          ebd16df3762eac5aefea7e4129e1e5b7a1e0888d6b7b8fff70c50f955c4711fd  .release/part-06
+          62cd91b7f55c87e8af91421b3ae03364be8d7b0525382e82ee5e1550ae21f987  .release/part-07
+          EOF
       - name: Rebuild the zip from parts
         run: |
           set -e
-          test -f .release/part-07
           mkdir -p dist
-          cat .release/part-* | tr -d '\n\r ' | base64 -d > dist/battery_longer_duration-v1.0.1.zip
-          echo "d851e9ea6295e90775f5f1a999e2bf079de1454b8e5392240d000eca72be3e10  dist/battery_longer_duration-v1.0.1.zip" | sha256sum -c -
-          rm -f dist/battery_longer_duration-v1.0.0.zip
-          unzip -o -q dist/battery_longer_duration-v1.0.1.zip -d module
+          cat .release/part-* | tr -d '\n\r ' | base64 -d > dist/battery_longer_duration-v1.0.2.zip
+          echo "0350b62d6bb3e032d9b42c3454addf12b660104145cd6e6d8726fbd6995c1e23  dist/battery_longer_duration-v1.0.2.zip" | sha256sum -c -
+          rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip
+          unzip -o -q dist/battery_longer_duration-v1.0.2.zip -d module
           ls -l dist
-      - name: Publish release v1.0.1
+      - name: Publish release v1.0.2
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.1
-          name: Battery Longer Duration v1.0.1
-          files: dist/battery_longer_duration-v1.0.1.zip
+          tag_name: v1.0.2
+          name: Battery Longer Duration v1.0.2
+          files: dist/battery_longer_duration-v1.0.2.zip
           overwrite_files: true
       - name: Commit the zip, sources and remove the parts
         run: |
@@ -44,5 +56,5 @@ jobs:
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add dist module
           git rm -r -q .release
-          git commit -m "Publish battery_longer_duration-v1.0.1.zip and full module sources"
+          git commit -m "Publish battery_longer_duration-v1.0.2.zip and full module sources"
           git push
