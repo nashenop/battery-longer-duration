@@ -65,7 +65,7 @@
     {
       id: "sleep",
       title: "Put unused apps to sleep",
-      subtitle: "Turns on app standby so idle apps cannot run in the background.",
+      subtitle: "Turns on app standby and app auto-restriction, so idle apps cannot run in the background and unused apps lose permissions and free space.",
       minutes: 50,
       on: true,
       cmd: "settings put global app_standby_enabled 1",
@@ -247,6 +247,61 @@
       on: false,
       cmd: "settings put global mobile_data_always_on 0",
       icon: ICON.wifi,
+    },
+    {
+      id: "deepsleep",
+      title: "Deep sleep heavy apps",
+      subtitle: "Puts Facebook, Instagram, TikTok, Snapchat, X, YouTube, Photos, Chrome, shopping apps and other heavy apps into the restricted standby bucket. They work when you open them, but cannot run in the background. Their notifications arrive late. The switch off returns them to the normal bucket.",
+      minutes: 45,
+      on: false,
+      cmd: "am set-standby-bucket <heavy app> restricted; cmd appops set <heavy app> RUN_ANY_IN_BACKGROUND ignore",
+      icon: ICON.sleep,
+    },
+    {
+      id: "gmsdoze",
+      title: "Let Google Play Services enter Doze",
+      subtitle: "Removes Google Play Services and the Play Store from Android's battery-optimization whitelist. Deep Doze can sleep them, so they wake the phone less. Gmail and chat notifications can arrive late. The Play Store also becomes restricted. The switch off puts both back.",
+      minutes: 40,
+      on: false,
+      cmd: "cmd deviceidle whitelist -com.google.android.gms; cmd deviceidle whitelist -com.android.vending",
+      icon: ICON.bulb,
+    },
+    {
+      id: "datasaver",
+      title: "Data Saver",
+      subtitle: "Turns on Android Data Saver (cmd netpolicy set restrict-background true). Apps in the background cannot use mobile data unless you allowed them. The radio sends less data, so it uses less power. Background sync and some notifications can arrive late on mobile data.",
+      minutes: 25,
+      on: false,
+      cmd: "cmd netpolicy set restrict-background true",
+      icon: ICON.wifi,
+    },
+    {
+      id: "wifisave",
+      title: "Wi-Fi power saving and no nearby scan",
+      subtitle: "Turns on Wi-Fi power save, turns off Wi-Fi wake-up scan, and turns off nearby device scanning. Saves radio power when the screen is off. The switch off puts your old values back.",
+      minutes: 25,
+      on: false,
+      cmd: "settings put global wifi_power_save 1; settings put global wifi_wakeup_enabled 0; settings put system nearby_scanning_enabled 0",
+      icon: ICON.wifi,
+    },
+    {
+      id: "nospeed",
+      title: "Turn off enhanced processing",
+      subtitle: "Sets enhanced_processing and sem_enhanced_cpu_responsiveness to 0. Stops Samsung extra CPU boost, like the Light profile in newer One UI. The phone may feel a bit slower in heavy apps. The switch off restores your old values.",
+      minutes: 40,
+      on: false,
+      cmd: "settings put global enhanced_processing 0; settings put global sem_enhanced_cpu_responsiveness 0",
+      icon: ICON.gauge,
+    },
+    {
+      id: "battprotect",
+      title: "Protect battery (stop at 85%)",
+      subtitle: "Turns on Samsung Protect battery (protect_battery = 1). Charging stops at 85%, so the battery ages slower. This does not add runtime on one charge; it keeps the battery healthy for more years. The switch off puts your old value back.",
+      minutes: 0,
+      gain: "Health",
+      on: false,
+      cmd: "settings put global protect_battery 1",
+      icon: ICON.bolt,
     },
   ];
 
@@ -717,7 +772,7 @@
 
       const gain = document.createElement("span");
       gain.className = "opt-gain";
-      gain.textContent = opt.minutes > 0 ? `+${fmt(opt.minutes)}` : "Fast";
+      gain.textContent = opt.gain || (opt.minutes > 0 ? `+${fmt(opt.minutes)}` : "Fast");
 
       const sw = document.createElement("input");
       sw.type = "checkbox";

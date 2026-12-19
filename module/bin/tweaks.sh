@@ -14,7 +14,7 @@ LOG="$DATA/tweaks.log"
 # writes an overlay file into $MODDIR/system so Magisk mounts it at boot.
 MODDIR=${BLD_MODDIR:-$(cd "${0%/*}/.." 2>/dev/null && pwd)}
 
-ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile cam60 a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery doze screenoff freezer gmsbg dataon trim"
+ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile cam60 a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery doze screenoff freezer gmsbg dataon battprotect nospeed wifisave gmsdoze deepsleep datasaver trim"
 DEFAULT_ON="power adaptive sleep dark bright"
 BLOAT="com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.app.spage"
 DQA="com.samsung.android.dqagent"
@@ -43,6 +43,39 @@ set_state() {
 onoff() {
   # $1 = on/off, prints 1 or 0
   if [ "$1" = "on" ]; then echo 1; else echo 0; fi
+}
+
+# Save a setting the first time, then write the new value. The file keeps
+# "<namespace> <key>=<old value>" lines, so off can put every value back.
+set_saved() {
+  sf=$1
+  ns=$2
+  key=$3
+  val=$4
+  if [ ! -f "$sf" ] || ! grep -q "^$ns $key=" "$sf" 2>/dev/null; then
+    cur=$(settings get "$ns" "$key" 2>/dev/null)
+    case "$cur" in ''|null) cur=__null__ ;; esac
+    echo "$ns $key=$cur" >> "$sf"
+  fi
+  settings put "$ns" "$key" "$val"
+}
+
+restore_saved() {
+  sf=$1
+  [ -f "$sf" ] || return 0
+  fail=0
+  while IFS='=' read -r nk val; do
+    ns=${nk%% *}
+    key=${nk#* }
+    [ -n "$ns" ] && [ -n "$key" ] || continue
+    if [ "$val" = "__null__" ]; then
+      settings delete "$ns" "$key" >/dev/null 2>&1
+    else
+      settings put "$ns" "$key" "$val" || fail=1
+    fi
+  done < "$sf"
+  rm -f "$sf"
+  return "$fail"
 }
 
 # ---------- floating_feature.xml helpers ----------
@@ -221,6 +254,12 @@ apply_smart() {
       ;;
     sleep)
       settings put global app_standby_enabled "$v" || return 1
+      if [ "$want" = "on" ]; then
+        # Android 13 auto-restriction: unused apps lose permissions and cache.
+        settings put global app_auto_restriction_enabled 1 >/dev/null 2>&1
+      else
+        settings delete global app_auto_restriction_enabled >/dev/null 2>&1
+      fi
       ;;
     dark)
       if [ "$want" = "on" ]; then
@@ -706,6 +745,97 @@ apply_smart() {
         settings put global mobile_data_always_on 0 || return 1
       else
         settings put global mobile_data_always_on 1 || return 1
+      fi
+      ;;
+    battprotect)
+      # One UI 5.1 "Protect battery": stop charging at 85%. This protects
+      # battery health over years; it does not add runtime per charge.
+      if [ "$want" = "on" ]; then
+        set_saved "$DATA/battprotect.orig" global protect_battery 1 || return 1
+      else
+        restore_saved "$DATA/battprotect.orig" || return 1
+      fi
+      ;;
+    nospeed)
+      # Turn off Samsung enhanced processing and extra CPU boost.
+      if [ "$want" = "on" ]; then
+        set_saved "$DATA/nospeed.orig" global enhanced_processing 0 || return 1
+        set_saved "$DATA/nospeed.orig" global sem_enhanced_cpu_responsiveness 0 || return 1
+      else
+        restore_saved "$DATA/nospeed.orig" || return 1
+      fi
+      ;;
+    wifisave)
+      # Wi-Fi power save, no wake-up scan and no nearby device scanning.
+      if [ "$want" = "on" ]; then
+        set_saved "$DATA/wifisave.orig" global wifi_power_save 1 || return 1
+        set_saved "$DATA/wifisave.orig" global wifi_wakeup_enabled 0 || return 1
+        set_saved "$DATA/wifisave.orig" system nearby_scanning_enabled 0 || return 1
+        set_saved "$DATA/wifisave.orig" system nearby_scanning_permission_allowed 0 || return 1
+      else
+        restore_saved "$DATA/wifisave.orig" || return 1
+      fi
+      ;;
+    gmsdoze)
+      # Universal GMS Doze: take Google Play Services and the Play Store out of
+      # the battery-optimization whitelist, so Doze can sleep them.
+      apps=$(pm list packages 2>/dev/null)
+      gmsok=0
+      vok=0
+      echo "$apps" | grep -q 'package:com.google.android.gms' && gmsok=1
+      echo "$apps" | grep -q 'package:com.android.vending' && vok=1
+      [ "$gmsok" = 1 ] || [ "$vok" = 1 ] || return 1
+      if [ "$want" = "on" ]; then
+        if [ "$gmsok" = 1 ]; then
+          cmd deviceidle whitelist -com.google.android.gms >/dev/null 2>&1 || return 1
+        fi
+        if [ "$vok" = 1 ]; then
+          cmd deviceidle whitelist -com.android.vending >/dev/null 2>&1 || return 1
+          am set-standby-bucket com.android.vending restricted >/dev/null 2>&1 || return 1
+          cmd appops set com.android.vending RUN_ANY_IN_BACKGROUND ignore >/dev/null 2>&1
+        fi
+      else
+        if [ "$gmsok" = 1 ]; then
+          cmd deviceidle whitelist +com.google.android.gms >/dev/null 2>&1 || return 1
+        fi
+        if [ "$vok" = 1 ]; then
+          cmd deviceidle whitelist +com.android.vending >/dev/null 2>&1
+          am set-standby-bucket com.android.vending working_set >/dev/null 2>&1
+          cmd appops set com.android.vending RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1
+        fi
+      fi
+      ;;
+    deepsleep)
+      # Put heavy social, video and shopping apps into the restricted bucket.
+      # They can still be used, but they cannot run in the background.
+      HEAVY="com.facebook.katana com.facebook.lite com.instagram.android com.zhiliaoapp.musically com.ss.android.ugc.trill com.snapchat.android com.twitter.android com.google.android.youtube com.google.android.apps.photos com.android.chrome com.amazon.mShop.android.shopping com.alibaba.aliexpresshd com.ebay.mobile com.reddit.frontpage com.pinterest com.linkedin.android com.netflix.mediaclient"
+      if [ "$want" = "on" ]; then
+        apps=$(pm list packages 2>/dev/null)
+        : > "$DATA/deepsleep.pkgs"
+        for p in $HEAVY; do
+          echo "$apps" | grep -q "package:$p" || continue
+          am set-standby-bucket "$p" restricted >/dev/null 2>&1 || continue
+          cmd appops set "$p" RUN_ANY_IN_BACKGROUND ignore >/dev/null 2>&1
+          echo "$p" >> "$DATA/deepsleep.pkgs"
+        done
+        [ -s "$DATA/deepsleep.pkgs" ] || { FAIL_MSG="deepsleep: none of the listed apps are installed"; return 1; }
+      else
+        if [ -f "$DATA/deepsleep.pkgs" ]; then
+          while IFS= read -r p; do
+            [ -n "$p" ] || continue
+            am set-standby-bucket "$p" working_set >/dev/null 2>&1
+            cmd appops set "$p" RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1
+          done < "$DATA/deepsleep.pkgs"
+          rm -f "$DATA/deepsleep.pkgs"
+        fi
+      fi
+      ;;
+    datasaver)
+      # Android Data Saver: block background data on metered networks.
+      if [ "$want" = "on" ]; then
+        cmd netpolicy set restrict-background true >/dev/null 2>&1 || return 1
+      else
+        cmd netpolicy set restrict-background false >/dev/null 2>&1 || return 1
       fi
       ;;
     trim)
