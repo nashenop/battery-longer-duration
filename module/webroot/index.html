@@ -104,10 +104,14 @@
     <section class="card cam-card" aria-labelledby="camTitle">
       <div class="card-head">
         <h2 id="camTitle">Camera <span class="badge cam">CAMERA</span></h2>
-        <p>Adds the 1080p 60 fps video mode. Needs root and a reboot. The switch patches every camera-feature.xml it finds and clears the Camera app data. Open the Camera app after the reboot and tap the video size button. If the mode is still missing, clear the data again: Settings → Apps → Camera → Storage → Clear data. Some Samsung builds hide the mode in the Camera app even after this patch.</p>
+        <p>Adds the 1080p 60 fps video mode. Needs root and a reboot. The switch patches every camera-feature.xml it finds and clears the Camera app data. Open the Camera app after the reboot and tap the video size button. If the mode is still missing, clear the data again: Settings → Apps → Camera → Storage → Clear data. Some Samsung builds hide the mode in the Camera app even after this patch. The Galaxy A23 4G has 1080p 30 fps as its official top video mode.</p>
       </div>
       <ul class="options" id="camOptions"></ul>
       <p class="warn">The Snapdragon 680 may drop frames or close the Camera app at 60 fps. If the Camera app fails, turn the switch off and reboot.</p>
+      <div class="cam-check">
+        <button class="cam-check-btn" id="camDiagBtn" type="button">Check camera files</button>
+        <pre class="cam-diag" id="camDiagOut" hidden></pre>
+      </div>
     </section>
 
     <section class="card a23-card" aria-labelledby="a23Title">

@@ -311,7 +311,7 @@
     {
       id: "cam60",
       title: "1080p 60 fps video",
-      subtitle: "Adds the 1080p 60 fps video mode to the Samsung Camera. Turn it on, then reboot. The switch patches every camera-feature.xml it finds and clears the Camera app data. If the mode still does not show, open Settings → Apps → Camera → Storage → Clear data. Some Samsung builds hide the mode anyway.",
+      subtitle: "Adds the 1080p 60 fps video mode to the Samsung Camera. Turn it on, then reboot. The switch patches every camera-feature.xml it finds and clears the Camera app data. If the mode still does not show, open Settings → Apps → Camera → Storage → Clear data, then tap Check camera files. Some Samsung builds hide the mode anyway.",
       minutes: 0,
       on: false,
       cmd: "patch camera-feature.xml: BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS = true + pro_video",
@@ -422,6 +422,8 @@
   const toastEl = $("toast");
   const bridgeText = $("bridgeText");
   const bridgeBar = $("bridgeBar");
+  const camDiagBtn = $("camDiagBtn");
+  const camDiagOut = $("camDiagOut");
 
   let bridge = false;
   let toastTimer = null;
@@ -731,6 +733,7 @@
           rebuild();
         }
         render(true);
+        if (opt.id === "cam60" && !camDiagOut.hidden) runCamDiag();
         ping(want ? `${opt.title} on` : `${opt.title} off`);
       });
 
@@ -815,6 +818,31 @@
       ? "Root connected. Switches run commands on this phone."
       : bridgeErr || "No root bridge found. This page cannot change your phone.";
   }
+
+  // Show what the phone has: camera files, overlay files and mount state.
+  async function runCamDiag() {
+    if (!bridge) {
+      ping(bridgeErr || ("No root bridge. " + HINT));
+      return;
+    }
+    camDiagBtn.disabled = true;
+    try {
+      const r = await run(modCmd("camdiag"));
+      camDiagOut.hidden = false;
+      if (!r.ok) {
+        camDiagOut.textContent = errorText(r);
+        return;
+      }
+      camDiagOut.textContent = r.out
+        .split(/\r?\n/)
+        .filter((line) => line.trim() !== "OK camdiag")
+        .join("\n");
+    } finally {
+      camDiagBtn.disabled = false;
+    }
+  }
+
+  camDiagBtn.addEventListener("click", runCamDiag);
 
   function tick() {
     const now = new Date();

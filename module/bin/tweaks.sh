@@ -101,67 +101,94 @@ ff_patch_one() {
   return 0
 }
 
-# ---------- camera-feature.xml helper ----------
+# ---------- camera-feature.xml helpers ----------
+CAMSTOCK="$DATA/cam60_stock"
+CKEY="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"
+CPRO="SUPPORT_PRO_VIDEO_WIDE_LENS_60FPS"
+CAM_PATHS="/system/cameradata/camera-feature.xml /system/cameradata/camera-features.xml /vendor/etc/camera-feature.xml /vendor/etc/cameradata/camera-feature.xml /vendor/cameradata/camera-feature.xml /product/etc/cameradata/camera-feature.xml /product/etc/camera-feature.xml /product/cameradata/camera-feature.xml /system/etc/camera-feature.xml /system/etc/cameradata/camera-feature.xml /odm/etc/camera-feature.xml /odm/etc/cameradata/camera-feature.xml /system_ext/etc/camera-feature.xml /system_ext/etc/cameradata/camera-feature.xml"
+
+# Print every camera-feature XML found on the phone, one path per line.
+cam_candidates() {
+  for c in $CAM_PATHS; do
+    [ -f "$c" ] && echo "$c"
+  done
+  for d in /system/cameradata /system_ext/cameradata /vendor/etc /vendor/cameradata /product/etc /product/cameradata /odm/etc /odm/cameradata /system/etc; do
+    [ -d "$d" ] || continue
+    find "$d" -maxdepth 2 -type f \( -name 'camera-feature.xml' -o -name 'camera-features.xml' \) 2>/dev/null
+  done
+  return 0
+}
+
+# Join multi-line <local ...> elements into one line. Some Samsung builds
+# break the attributes over two lines, and a line-only patch would cut them.
+cam60_flatten() {
+  cin=$1
+  cout=$2
+  awk '
+    function endtag(s) { return (s ~ /\/>[ \t]*$/ || s ~ />[ \t]*$/) }
+    BEGIN { inl=0; buf="" }
+    {
+      line=$0
+      sub(/\r$/, "", line)
+      if (inl) {
+        buf = buf " " line
+        if (endtag(line)) { print buf; inl=0; buf="" }
+        next
+      }
+      if (line ~ /<local[ \t]/ && !endtag(line)) { inl=1; buf=line; next }
+      print line
+    }
+    END { if (inl) print buf }
+  ' "$cin" > "$cout"
+}
+
+# Print one XML line with attribute $2 set to $3 (adds it if it is missing).
+cam_set_attr() {
+  case "$1" in
+    *" $2=\""*) printf '%s\n' "$1" | sed "s/ $2=\"[^\"]*\"/ $2=\"$3\"/" ;;
+    *'/>'*) printf '%s\n' "$1" | sed "s# */># $2=\"$3\"/>#" ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
 # Patch one camera-feature.xml copy into the module overlay folder.
-# Sets CAM_WROTE=1 when it wrote a new file. Returns 0 on success.
+# Sets CAM_WROTE=1 only when the overlay file is new or changed.
 cam60_patch_one() {
   csrc=$1
   cdst=$2
-  CKEY="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"
-  CPRO="SUPPORT_PRO_VIDEO_WIDE_LENS_60FPS"
-  if [ -f "$cdst" ] && grep "name=\"$CKEY\"" "$cdst" 2>/dev/null | grep -q 'value="true"' \
-    && grep "name=\"$CKEY\"" "$cdst" 2>/dev/null | grep -q 'pro_video' \
-    && grep "name=\"$CPRO\"" "$cdst" 2>/dev/null | grep -q 'value="true"'; then
-    return 0
-  fi
   grep -q '</resources>' "$csrc" 2>/dev/null || return 1
   mkdir -p "${cdst%/*}" 2>/dev/null || return 1
+  cflat="$cdst.flat"
   ctmp="$cdst.tmp"
-  ctmp2="$cdst.tmp2"
-  grep -v '</resources>' "$csrc" > "$ctmp" 2>/dev/null || { rm -f "$ctmp"; return 1; }
+  cnew="$cdst.new"
+  cnew2="$cdst.new2"
+  cam60_flatten "$csrc" "$cflat" 2>/dev/null || { rm -f "$cflat"; return 1; }
 
-  # Reuse an existing 60 fps line, or copy the 1080p / 720p video line.
-  line=$(grep "name=\"$CKEY\"" "$ctmp" | head -n 1)
-  if [ -n "$line" ]; then
-    grep -v "name=\"$CKEY\"" "$ctmp" > "$ctmp2" 2>/dev/null
-    mv "$ctmp2" "$ctmp"
-  else
-    line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080"' "$ctmp" | head -n 1)
-    [ -n "$line" ] || line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_30FPS"' "$ctmp" | head -n 1)
-    [ -n "$line" ] || line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1280X720"' "$ctmp" | head -n 1)
-    [ -n "$line" ] || line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_' "$ctmp" | head -n 1)
-    [ -n "$line" ] || { rm -f "$ctmp"; return 1; }
-    line=$(echo "$line" | sed "s/name=\"[^\"]*\"/name=\"$CKEY\"/")
-  fi
-  case "$line" in
-    *'value="'*) line=$(echo "$line" | sed 's/value="[^"]*"/value="true"/') ;;
-    *'/>'*) line=$(echo "$line" | sed 's# */># value="true"/>#') ;;
-  esac
-  # Add Pro video mode. A 60 fps line without Pro video stays hidden.
-  case "$line" in
-    *supported-mode=*)
-      echo "$line" | grep -q 'supported-mode="[^"]*pro_video' || line=$(echo "$line" | sed 's/supported-mode="\([^"]*\)"/supported-mode="\1,pro_video"/')
-      ;;
-    *'/>'*)
-      line=$(echo "$line" | sed 's# */># supported-mode="video,pro_video"/>#')
-      ;;
-  esac
-  # Turn off features that can crash 1080p 60 fps on weaker phones.
-  for a in super-vdis object-tracking seamless-zoom-support physical-zoom-supported external-storage-support; do
-    case "$line" in
-      *" $a="*) line=$(echo "$line" | sed "s/ $a=\"[^\"]*\"/ $a=\"false\"/g") ;;
-    esac
+  # Drop old 60 fps and Pro video lines, so a rebuild never stacks duplicates.
+  grep -v "name=\"$CKEY\"" "$cflat" > "$ctmp" 2>/dev/null || { rm -f "$cflat" "$ctmp"; return 1; }
+  line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080"' "$ctmp" | head -n 1)
+  [ -n "$line" ] || line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_30FPS"' "$ctmp" | head -n 1)
+  [ -n "$line" ] || line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1280X720"' "$ctmp" | head -n 1)
+  [ -n "$line" ] || line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_' "$ctmp" | head -n 1)
+  [ -n "$line" ] || { rm -f "$cflat" "$ctmp"; return 1; }
+
+  line=$(printf '%s\n' "$line" | sed "s/name=\"[^\"]*\"/name=\"$CKEY\"/")
+  # Set every value that the 60 fps mode needs. vdis and effects stay off
+  # because they add work on a weak phone and can hide or crash the mode.
+  for kv in value=true hdr=true hdr10=false vdis=false super-vdis=false effect=false object-tracking=false seamless-zoom-support=false physical-zoom-supported=false external-storage-support=false uw-support=false supported-mode=video,pro_video; do
+    line=$(cam_set_attr "$line" "${kv%%=*}" "${kv#*=}")
   done
-  echo "    $line" >> "$ctmp"
 
-  if grep -q "name=\"$CPRO\"" "$ctmp"; then
-    sed "s/\(name=\"$CPRO\"[^>]*\)value=\"[^\"]*\"/\1value=\"true\"/" "$ctmp" > "$ctmp2" 2>/dev/null
-    mv "$ctmp2" "$ctmp"
-  else
-    echo "    <local name=\"$CPRO\" value=\"true\"/>" >> "$ctmp"
+  grep -v "name=\"$CPRO\"" "$ctmp" > "$cnew" 2>/dev/null || { rm -f "$cflat" "$ctmp" "$cnew"; return 1; }
+  awk -v p="$line" -v q="$CPRO" '{ if ($0 ~ /<\/resources>/) { print "    " p; print "    <local name=\"" q "\" value=\"true\"/>" } print }' "$cnew" > "$cnew2" 2>/dev/null || { rm -f "$cflat" "$ctmp" "$cnew" "$cnew2"; return 1; }
+
+  grep -q "name=\"$CKEY\"" "$cnew2" 2>/dev/null && grep -q '</resources>' "$cnew2" 2>/dev/null || { rm -f "$cflat" "$ctmp" "$cnew" "$cnew2"; return 1; }
+  if [ -f "$cdst" ] && cmp -s "$cnew2" "$cdst" 2>/dev/null; then
+    rm -f "$cflat" "$ctmp" "$cnew" "$cnew2"
+    return 0
   fi
-  echo '</resources>' >> "$ctmp"
-  mv "$ctmp" "$cdst" 2>/dev/null || { rm -f "$ctmp"; return 1; }
+  mv "$cnew2" "$cdst" 2>/dev/null || { rm -f "$cflat" "$ctmp" "$cnew" "$cnew2"; return 1; }
+  rm -f "$cflat" "$ctmp" "$cnew"
   chmod 0644 "$cdst" 2>/dev/null
   chown 0:0 "$cdst" 2>/dev/null
   cdir=${cdst%/*}
@@ -169,7 +196,7 @@ cam60_patch_one() {
     chmod 0755 "$cdir" 2>/dev/null
     cdir=${cdir%/*}
   done
-  # Keep the SELinux label of the real file so the Camera can read it.
+  # Keep the SELinux label of the source file so the Camera can read it.
   cctx=$(ls -Z "$csrc" 2>/dev/null | sed -n 's/^\([^ ]*\) .*/\1/p' | head -n 1)
   case "$cctx" in
     u:object_r:*) chcon "$cctx" "$cdst" 2>/dev/null ;;
@@ -428,18 +455,38 @@ apply_smart() {
       fi
       ;;
     cam60)
-      # Patch every camera-feature.xml found on the phone. Some builds read the
+      # Patch every camera-feature XML found on the phone. Some builds read the
       # copy in /system/cameradata, others read the one in /vendor or /product.
       if [ "$want" = "on" ]; then
         [ -n "$MODDIR" ] && [ -d "$MODDIR" ] || { FAIL_MSG="cam60: module folder not found"; return 1; }
-        found=0
+        files=$(cam_candidates | sort -u)
+        [ -n "$files" ] || { FAIL_MSG="cam60: camera-feature.xml not found"; return 1; }
         CAM_WROTE=0
-        for c in /system/cameradata/camera-feature.xml /system/cameradata/camera-features.xml /vendor/etc/camera-feature.xml /vendor/etc/cameradata/camera-feature.xml /product/etc/cameradata/camera-feature.xml /product/etc/camera-feature.xml /system/etc/camera-feature.xml /system/etc/cameradata/camera-feature.xml /odm/etc/camera-feature.xml; do
-          [ -f "$c" ] || continue
-          found=1
-          cam60_patch_one "$c" "$MODDIR$c" || { FAIL_MSG="cam60: cannot patch $c"; return 1; }
+        : > "$DATA/cam60.paths"
+        for c in $files; do
+          rel=${c#/}
+          bdst="$MODDIR$c"
+          sdst="$CAMSTOCK/$rel"
+          mkdir -p "${sdst%/*}" 2>/dev/null
+          if [ ! -f "$sdst" ]; then
+            # Save the real file once. If /system already shows our overlay
+            # and there is no backup (upgrade from v1.0.8), rebuild from it.
+            if [ -f "$bdst" ] && cmp -s "$c" "$bdst" 2>/dev/null; then
+              :
+            else
+              cp "$c" "$sdst" 2>/dev/null || { FAIL_MSG="cam60: cannot save $c"; return 1; }
+            fi
+          fi
+          if [ -f "$sdst" ]; then
+            base="$sdst"
+          elif [ -f "$bdst" ]; then
+            base="$bdst"
+          else
+            base="$c"
+          fi
+          cam60_patch_one "$base" "$bdst" || { FAIL_MSG="cam60: cannot patch $c"; return 1; }
+          echo "$c" >> "$DATA/cam60.paths"
         done
-        [ "$found" = 1 ] || { FAIL_MSG="cam60: camera-feature.xml not found"; return 1; }
         if [ "$CAM_WROTE" = 1 ]; then
           log "cam60 patched camera-feature.xml into $MODDIR"
           # Clear Camera data so the app reads the new video list after reboot.
@@ -447,10 +494,17 @@ apply_smart() {
           pm clear com.sec.android.app.camera >/dev/null 2>&1
         fi
       else
-        for rel in system/cameradata/camera-feature.xml system/cameradata/camera-features.xml vendor/etc/camera-feature.xml vendor/etc/cameradata/camera-feature.xml product/etc/cameradata/camera-feature.xml product/etc/camera-feature.xml system/etc/camera-feature.xml system/etc/cameradata/camera-feature.xml odm/etc/camera-feature.xml; do
-          rm -f "$MODDIR/$rel" 2>/dev/null
+        if [ -f "$DATA/cam60.paths" ]; then
+          while IFS= read -r c; do
+            [ -n "$c" ] && rm -f "$MODDIR$c" 2>/dev/null
+          done < "$DATA/cam60.paths"
+        fi
+        for c in $CAM_PATHS; do
+          rm -f "$MODDIR$c" 2>/dev/null
         done
-        rmdir "$MODDIR/system/cameradata" "$MODDIR/system/etc/cameradata" "$MODDIR/system/etc" "$MODDIR/vendor/etc/cameradata" "$MODDIR/vendor/etc" "$MODDIR/product/etc/cameradata" "$MODDIR/product/etc" "$MODDIR/odm/etc" "$MODDIR/system" "$MODDIR/vendor" "$MODDIR/product" "$MODDIR/odm" 2>/dev/null
+        rm -f "$DATA/cam60.paths" 2>/dev/null
+        rm -rf "$CAMSTOCK" 2>/dev/null
+        rmdir "$MODDIR/system/cameradata" "$MODDIR/system/etc/cameradata" "$MODDIR/system/etc" "$MODDIR/vendor/etc/cameradata" "$MODDIR/vendor/etc" "$MODDIR/vendor/cameradata" "$MODDIR/product/etc/cameradata" "$MODDIR/product/etc" "$MODDIR/product/cameradata" "$MODDIR/odm/etc" "$MODDIR/system_ext/etc" "$MODDIR/system_ext/cameradata" "$MODDIR/system_ext" "$MODDIR/system" "$MODDIR/vendor" "$MODDIR/product" "$MODDIR/odm" 2>/dev/null
         am force-stop com.sec.android.app.camera >/dev/null 2>&1
         pm clear com.sec.android.app.camera >/dev/null 2>&1
       fi
@@ -726,6 +780,38 @@ case "$1" in
       fi
     done
     echo "OK revert-all"
+    ;;
+  camdiag)
+    echo "model=$(getprop ro.product.model 2>/dev/null)"
+    echo "android=$(getprop ro.build.version.release 2>/dev/null) oneui=$(getprop ro.build.version.oneui 2>/dev/null)"
+    mgr=""
+    [ -d /data/adb/magisk ] && mgr="$mgr magisk"
+    [ -d /data/adb/ksu ] && mgr="$mgr kernelsu"
+    [ -d /data/adb/ap ] && mgr="$mgr apatch"
+    [ -n "$mgr" ] || mgr=" unknown"
+    echo "root_manager=$mgr"
+    echo "cam60_state=$(get_state cam60)"
+    echo "module_dir=$MODDIR"
+    files=$(cam_candidates | sort -u)
+    if [ -z "$files" ]; then
+      echo "camera_files=NONE"
+    else
+      for c in $files; do
+        rel=${c#/}
+        bdst="$MODDIR$c"
+        sdst="$CAMSTOCK/$rel"
+        ov=no; [ -f "$bdst" ] && ov=yes
+        st=no; [ -f "$sdst" ] && st=yes
+        s60=no; [ -f "$sdst" ] && grep -q "name=\"$CKEY\"" "$sdst" 2>/dev/null && s60=yes
+        a60=no; [ -f "$bdst" ] && grep -q "name=\"$CKEY\"" "$bdst" 2>/dev/null && a60=yes
+        v60=no; grep -q "name=\"$CKEY\"" "$c" 2>/dev/null && v60=yes
+        if [ "$a60" = yes ] && [ "$v60" = yes ]; then mnt=mounted; else mnt=not_mounted; fi
+        echo "file=$c overlay=$ov stock_backup=$st stock_60fps=$s60 overlay_60fps=$a60 system_60fps=$v60 mount=$mnt"
+        echo "  now=$(grep "name=\"$CKEY\"" "$c" 2>/dev/null | head -n 1)"
+        [ -f "$sdst" ] && echo "  stock=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080"' "$sdst" 2>/dev/null | head -n 1)"
+      done
+    fi
+    echo "OK camdiag"
     ;;
   status)
     for id in $ALL_IDS; do
