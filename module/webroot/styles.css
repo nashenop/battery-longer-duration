@@ -344,6 +344,11 @@ body.dark .option.cam.on .opt-icon { background: #12332e; color: #5fe0c8; }
 .option.a23.on .opt-icon { background: #e1f0ff; color: #1565c0; }
 body.dark .option.a23.on .opt-icon { background: #14293f; color: #7cc0ff; }
 .option.a23 .switch:checked { background: #1e88e5; }
+/* Floating feature tweaks */
+.badge.ff { background: #00897b; }
+.option.ff.on .opt-icon { background: #dff5f2; color: #00796b; }
+body.dark .option.ff.on .opt-icon { background: #0f3330; color: #5fd6c8; }
+.option.ff .switch:checked { background: #00897b; }
 .warn {
   padding: 4px 14px 12px;
   font-size: 12px;

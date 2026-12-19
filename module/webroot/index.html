@@ -104,7 +104,7 @@
     <section class="card cam-card" aria-labelledby="camTitle">
       <div class="card-head">
         <h2 id="camTitle">Camera <span class="badge cam">CAMERA</span></h2>
-        <p>Adds the 1080p 60 fps video mode. Needs root and a reboot. The switch clears the Camera app data. Open the Camera app after the reboot and tap the video size button. If the mode is still missing, clear the data again: Settings → Apps → Camera → Storage → Clear data.</p>
+        <p>Adds the 1080p 60 fps video mode. Needs root and a reboot. The switch patches every camera-feature.xml it finds and clears the Camera app data. Open the Camera app after the reboot and tap the video size button. If the mode is still missing, clear the data again: Settings → Apps → Camera → Storage → Clear data. Some Samsung builds hide the mode in the Camera app even after this patch.</p>
       </div>
       <ul class="options" id="camOptions"></ul>
       <p class="warn">The Snapdragon 680 may drop frames or close the Camera app at 60 fps. If the Camera app fails, turn the switch off and reboot.</p>
@@ -116,6 +116,15 @@
         <p>Made for the Galaxy A23 4G: Snapdragon 680, Adreno 610, 90 Hz screen, eMMC storage. Each switch needs root and changes this phone only.</p>
       </div>
       <ul class="options" id="a23Options"></ul>
+    </section>
+
+    <section class="card ff-card" aria-labelledby="ffTitle">
+      <div class="card-head">
+        <h2 id="ffTitle">Floating feature <span class="badge ff">FEATURE</span></h2>
+        <p>Floating feature is Samsung's own list of hidden options (<code>floating_feature.xml</code>). These switches patch that list in the module folder. They need root and a reboot. Turn on one or more: the switches share one patched file.</p>
+      </div>
+      <ul class="options" id="floatingOptions"></ul>
+      <p class="warn">These flags are made for One UI 5.1. Wrong values may change how the phone looks or works. If something breaks, turn the switch off and reboot.</p>
     </section>
 
     <section class="card tip">

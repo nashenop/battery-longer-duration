@@ -257,11 +257,41 @@
     {
       id: "cam60",
       title: "1080p 60 fps video",
-      subtitle: "Adds the 1080p 60 fps video mode to the Samsung Camera. Turn it on, then reboot. The switch clears the Camera app data so the Camera reads the new list. If the mode still does not show, open Settings → Apps → Camera → Storage → Clear data. Frames may drop or the Camera app may close.",
+      subtitle: "Adds the 1080p 60 fps video mode to the Samsung Camera. Turn it on, then reboot. The switch patches every camera-feature.xml it finds and clears the Camera app data. If the mode still does not show, open Settings → Apps → Camera → Storage → Clear data. Some Samsung builds hide the mode anyway.",
       minutes: 0,
       on: false,
       cmd: "patch camera-feature.xml: BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS = true + pro_video",
       icon: ICON.cam,
+    },
+  ];
+
+  const FLOATING = [
+    {
+      id: "ffspeed",
+      title: "Faster CPU response",
+      subtitle: "Floating feature flags: High performance mode and enhanced CPU responsiveness. Needs root and a reboot. Uses more battery.",
+      minutes: 0,
+      on: false,
+      cmd: "floating_feature.xml: SEC_FLOATING_FEATURE_COMMON_SUPPORT_HIGH_PERFORMANCE_MODE = TRUE",
+      icon: ICON.bolt,
+    },
+    {
+      id: "ffsmooth",
+      title: "Smoother interface",
+      subtitle: "Floating feature flags: flagship launcher animations, smooth scroll and clearer 3D transitions. Needs root and a reboot. Uses more GPU work.",
+      minutes: 0,
+      on: false,
+      cmd: "floating_feature.xml: SEC_FLOATING_FEATURE_FRAMEWORK_SUPPORT_SMOOTH_SCROLL = TRUE",
+      icon: ICON.gauge,
+    },
+    {
+      id: "ffbattery",
+      title: "Battery and clean flags",
+      subtitle: "Floating feature flags: turns on the Ultra power saving option, turns off Samsung marketing info, Smart Switch support and screen blur. Needs root and a reboot.",
+      minutes: 40,
+      on: false,
+      cmd: "floating_feature.xml: SEC_FLOATING_FEATURE_COMMON_SUPPORT_ULTRA_POWER_SAVING = TRUE; ...",
+      icon: ICON.chip,
     },
   ];
 
@@ -313,7 +343,7 @@
     },
   ];
 
-  const ALL = [...SETTINGS, ...ROOT, ...SYSTEM, ...PERF, ...CAMERA, ...A23];
+  const ALL = [...SETTINGS, ...ROOT, ...SYSTEM, ...PERF, ...CAMERA, ...A23, ...FLOATING];
   // Pairs that change the same phone setting. Turn one on, the other goes off.
   const MUTEX = { anim: "noanim", noanim: "anim", hz60: "hz90", hz90: "hz60" };
   const state = {};
@@ -325,6 +355,7 @@
   const perfEl = $("perfOptions");
   const camEl = $("camOptions");
   const a23El = $("a23Options");
+  const floatingEl = $("floatingOptions");
   const ringEl = $("ringProgress");
   const durationEl = $("duration");
   const gainChip = $("gainChip");
@@ -549,7 +580,8 @@
       sumMinutes(SYSTEM) +
       sumMinutes(PERF) +
       sumMinutes(CAMERA) +
-      sumMinutes(A23)
+      sumMinutes(A23) +
+      sumMinutes(FLOATING)
     );
   }
 
@@ -660,6 +692,7 @@
     buildList(PERF, perfEl, "perf");
     buildList(CAMERA, camEl, "cam");
     buildList(A23, a23El, "a23");
+    buildList(FLOATING, floatingEl, "ff");
   }
 
   function syncChips() {
@@ -680,7 +713,8 @@
       sumMinutes(SYSTEM) +
       sumMinutes(PERF) +
       sumMinutes(CAMERA) +
-      sumMinutes(A23);
+      sumMinutes(A23) +
+      sumMinutes(FLOATING);
 
     durationEl.textContent = fmt(total);
     gainText.textContent = rootGain > 0
