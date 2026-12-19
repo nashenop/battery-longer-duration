@@ -25,34 +25,34 @@ jobs:
         run: |
           set -e
           sha256sum -c <<'EOF'
-          c37346a95ee84eb5414dfc77496a82cb54990573ec4fabf945382239dbd5ed7e  .release/part-00
-          ec6be1004ac17d82eafdf11733af1afc0debfb2bb6cf510a07b3eaef5e3cab1d  .release/part-01
-          ce8cba46868d577bef9d105f9b3230da4c6f507e71141a2beed5c1d244074d1b  .release/part-02
-          24ce9f96f9443cbfd41207e3b25959a4c02c5c6f17ad8a97923780ba9d0bf189  .release/part-03
-          ec159e82bdfd9cbcc4d0c0957abc1456722c90bb3c79a5264d3a56e8098a76e4  .release/part-04
-          253f2c414190c78e1d9da4947f85e3757f14f239872b09f55c595dc4721aca7e  .release/part-05
-          d00d5d3c779de0c5a72cb1d462abda79ea791c931dbd61d03110bcb1cb296f6f  .release/part-06
-          1021b1ae92f4934885dd18cd37aca45638ef792ff5193ccafc4091ffa2f25716  .release/part-07
-          d1ca942eab27d19a4687526494796e8b6edc3a1d5bd512254807fb6d331e108c  .release/part-08
-          3f99d7c2fb763c22583da812d8c0ce6ab2aeb7392909a76d2a96771e2ff17002  .release/part-09
+          5dac0de719775c4de9c7d46abdf5cb71471a7cf42e13fa331d553e636a171a05  .release/part-00
+          0db1d78b90c52ed5f43bd3f2d4a64b6cf4a67acd541a7274f3bed786d601e964  .release/part-01
+          93ef517fad1150823807ec0a62320709029e25150cd8df29d8bd9dee91997564  .release/part-02
+          48e6b34a9d920fcdd4868eca71d25f0c4f8c077fafb9149069345e07c449b02a  .release/part-03
+          56d5966c7325bdd3c8ee6a3a76dd032446d9af628e7300ba99010a208e4fdbac  .release/part-04
+          e81c008a026e84659b207c278d3553db7c389cd345440e2eaf1b372fc9768cee  .release/part-05
+          84d5e27b9f607e0d7cee1c9b4dd648de365a868f33481ffbae937cf2def9d6ba  .release/part-06
+          e2ead22ca6791bfa9c2749f360bd736a74c8e22870bbf47468e700c1d543969f  .release/part-07
+          ce5c8f91a61d38800d636e8ccbabc3622921944311f388b8b17eb23dbd95e44a  .release/part-08
+          249ad36980951442b7761965b9e2bd25ae1a7e8fc887b794f4398c15ff94f4e7  .release/part-09
           EOF
 
       - name: Rebuild the zip from parts
         run: |
           set -e
           mkdir -p dist
-          cat .release/part-* | tr -d '\n\r ' | base64 -d > dist/battery_longer_duration-v1.0.5.zip
-          echo "f7c97d98b8606d62195070f6081ee4f9b60cd7cc8da2cf0373eb9a1e43b167df  dist/battery_longer_duration-v1.0.5.zip" | sha256sum -c -
-          rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip dist/battery_longer_duration-v1.0.2.zip dist/battery_longer_duration-v1.0.3.zip dist/battery_longer_duration-v1.0.4.zip
-          unzip -o -q dist/battery_longer_duration-v1.0.5.zip -d module
+          cat .release/part-* | tr -d '\n\r ' | base64 -d > dist/battery_longer_duration-v1.0.6.zip
+          echo "4533dd26990b59004ff501959a95ca5b7a10e8d51afa091ed385d2bcff65b00e  dist/battery_longer_duration-v1.0.6.zip" | sha256sum -c -
+          rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip dist/battery_longer_duration-v1.0.2.zip dist/battery_longer_duration-v1.0.3.zip dist/battery_longer_duration-v1.0.4.zip dist/battery_longer_duration-v1.0.5.zip
+          unzip -o -q dist/battery_longer_duration-v1.0.6.zip -d module
           ls -l dist
 
-      - name: Publish release v1.0.5
+      - name: Publish release v1.0.6
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.5
-          name: Battery Longer Duration v1.0.5
-          files: dist/battery_longer_duration-v1.0.5.zip
+          tag_name: v1.0.6
+          name: Battery Longer Duration v1.0.6
+          files: dist/battery_longer_duration-v1.0.6.zip
           overwrite_files: true
 
       - name: Commit the zip, sources and remove the parts
@@ -62,5 +62,5 @@ jobs:
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add dist module
           git rm -r -q .release
-          git commit -m "Publish battery_longer_duration-v1.0.5.zip and full module sources"
+          git commit -m "Publish battery_longer_duration-v1.0.6.zip and full module sources"
           git push
