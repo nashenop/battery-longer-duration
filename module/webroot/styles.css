@@ -334,6 +334,16 @@ body.dark .option.sys.on .opt-icon { background: #3a2a10; color: #ffc14d; }
 .option.perf.on .opt-icon { background: #ece7ff; color: #5b3df5; }
 body.dark .option.perf.on .opt-icon { background: #241d44; color: #b3a1ff; }
 .option.perf .switch:checked { background: #6c4df0; }
+/* Camera tweaks */
+.badge.cam { background: #0e9f8a; }
+.option.cam.on .opt-icon { background: #e0f5f1; color: #0b7f6e; }
+body.dark .option.cam.on .opt-icon { background: #12332e; color: #5fe0c8; }
+.option.cam .switch:checked { background: #0e9f8a; }
+/* Galaxy A23 4G tweaks */
+.badge.a23 { background: #1e88e5; }
+.option.a23.on .opt-icon { background: #e1f0ff; color: #1565c0; }
+body.dark .option.a23.on .opt-icon { background: #14293f; color: #7cc0ff; }
+.option.a23 .switch:checked { background: #1e88e5; }
 .warn {
   padding: 4px 14px 12px;
   font-size: 12px;

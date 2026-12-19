@@ -38,6 +38,7 @@
     gauge: "M12 4a9 9 0 0 0-9 9c0 3 1.5 5.7 3.8 7.3l1.1-1.7A7 7 0 1 1 19 13c0 1.3-.3 2.5-1 3.5l1.7 1.1A9 9 0 0 0 12 4zm4 5-4.6 5.4a1.8 1.8 0 1 0 1.3 1.3L17 9z",
     doc: "M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8 12h8v2H8v-2zm0 4h8v2H8v-2zm0-8h4v2H8V8z",
     sleep: "M12 3a9 9 0 1 0 9 9c0-.34-.02-.67-.06-1A7 7 0 0 1 13 4.06C12.67 4.02 12.34 4 12 4V3z",
+    cam: "M9 3 7.5 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.5L15 3H9zm3 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
   };
 
   // "set" = normal Android settings, "root" and "sys" = root tweaks.
@@ -252,7 +253,69 @@
     },
   ];
 
-  const ALL = [...SETTINGS, ...ROOT, ...SYSTEM, ...PERF];
+  const CAMERA = [
+    {
+      id: "cam60",
+      title: "1080p 60 fps video",
+      subtitle: "Adds the 1080p 60 fps mode to the Samsung Camera. Reboot to apply. If the mode does not show, clear the Camera app data. The Snapdragon 680 is made for 1080p at 30 fps, so frames may drop or the app may close.",
+      minutes: 0,
+      on: false,
+      cmd: "patch camera-feature.xml: BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS = true",
+      icon: ICON.cam,
+    },
+  ];
+
+  const A23 = [
+    {
+      id: "a23big",
+      title: "Boost the big CPU cores",
+      subtitle: "A23 4G: sets the Cortex-A73 cluster (up to 2.4 GHz) to the performance governor. Apps and games open faster. Uses more battery. Do not mix it with the conservative governor switch.",
+      minutes: 0,
+      on: false,
+      cmd: "echo performance > /sys/devices/system/cpu/cpufreq/policy<big>/scaling_governor",
+      icon: ICON.gauge,
+    },
+    {
+      id: "hz90",
+      title: "Lock the screen to 90 Hz",
+      subtitle: "A23 4G: the screen is 90 Hz. This keeps it at 90 Hz all the time, so motion is smooth. Uses a bit more battery. Only use it on a phone with a 90 Hz screen.",
+      minutes: 0,
+      on: false,
+      cmd: "settings put system peak_refresh_rate 90.0; settings put system min_refresh_rate 90.0",
+      icon: ICON.phone,
+    },
+    {
+      id: "iosched",
+      title: "Faster storage scheduler",
+      subtitle: "Sets the storage I/O scheduler (deadline) for the internal storage, the eMMC chip on the A23 4G. Apps load and files save with less delay.",
+      minutes: 0,
+      on: false,
+      cmd: "echo deadline > /sys/block/mmcblk0/queue/scheduler",
+      icon: ICON.disk,
+    },
+    {
+      id: "cache",
+      title: "Keep files in RAM cache",
+      subtitle: "Lowers vm.vfs_cache_pressure to 50. The phone keeps folder and file data in RAM longer, so apps open faster.",
+      minutes: 0,
+      on: false,
+      cmd: "echo 50 > /proc/sys/vm/vfs_cache_pressure",
+      icon: ICON.chip,
+    },
+    {
+      id: "tcp",
+      title: "Faster network control",
+      subtitle: "Sets tcp_congestion_control to bbr or westwood, if the kernel has it. Downloads and video calls can get faster. The switch stays off if the kernel has neither.",
+      minutes: 0,
+      on: false,
+      cmd: "echo bbr > /proc/sys/net/ipv4/tcp_congestion_control",
+      icon: ICON.wifi,
+    },
+  ];
+
+  const ALL = [...SETTINGS, ...ROOT, ...SYSTEM, ...PERF, ...CAMERA, ...A23];
+  // Pairs that change the same phone setting. Turn one on, the other goes off.
+  const MUTEX = { anim: "noanim", noanim: "anim", hz60: "hz90", hz90: "hz60" };
   const state = {};
 
   const $ = (id) => document.getElementById(id);
@@ -260,6 +323,8 @@
   const rootEl = $("rootOptions");
   const sysEl = $("systemOptions");
   const perfEl = $("perfOptions");
+  const camEl = $("camOptions");
+  const a23El = $("a23Options");
   const ringEl = $("ringProgress");
   const durationEl = $("duration");
   const gainChip = $("gainChip");
@@ -478,7 +543,14 @@
   }
 
   function extraMinutes() {
-    return sumMinutes(SETTINGS) + sumMinutes(ROOT) + sumMinutes(SYSTEM) + sumMinutes(PERF);
+    return (
+      sumMinutes(SETTINGS) +
+      sumMinutes(ROOT) +
+      sumMinutes(SYSTEM) +
+      sumMinutes(PERF) +
+      sumMinutes(CAMERA) +
+      sumMinutes(A23)
+    );
   }
 
   function ping(msg) {
@@ -568,8 +640,8 @@
         const want = sw.checked;
         if (!(await setTweak(opt, want, sw, li))) return;
         if (opt.id === "dark") syncChips();
-        if (opt.id === "anim" || opt.id === "noanim") {
-          if (want) state[opt.id === "anim" ? "noanim" : "anim"] = false;
+        if (MUTEX[opt.id] && want) {
+          state[MUTEX[opt.id]] = false;
           rebuild();
         }
         render(true);
@@ -586,6 +658,8 @@
     buildList(ROOT, rootEl, "root");
     buildList(SYSTEM, sysEl, "sys");
     buildList(PERF, perfEl, "perf");
+    buildList(CAMERA, camEl, "cam");
+    buildList(A23, a23El, "a23");
   }
 
   function syncChips() {
@@ -601,7 +675,12 @@
   function render(pop) {
     const extra = extraMinutes();
     const total = BASE_MINUTES + extra;
-    const rootGain = sumMinutes(ROOT) + sumMinutes(SYSTEM) + sumMinutes(PERF);
+    const rootGain =
+      sumMinutes(ROOT) +
+      sumMinutes(SYSTEM) +
+      sumMinutes(PERF) +
+      sumMinutes(CAMERA) +
+      sumMinutes(A23);
 
     durationEl.textContent = fmt(total);
     gainText.textContent = rootGain > 0

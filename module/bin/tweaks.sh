@@ -10,8 +10,11 @@ export PATH
 DATA=${BLD_DATA:-/data/adb/battery_longer_duration}
 STATE="$DATA/state.conf"
 LOG="$DATA/tweaks.log"
+# Module root folder (the folder that holds module.prop). The camera tweak
+# writes an overlay file into $MODDIR/system so Magisk mounts it at boot.
+MODDIR=${BLD_MODDIR:-$(cd "${0%/*}/.." 2>/dev/null && pwd)}
 
-ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile"
+ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile cam60 a23big hz90 iosched cache tcp"
 DEFAULT_ON="power adaptive sleep dark bright"
 BLOAT="com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.app.spage"
 DQA="com.samsung.android.dqagent"
@@ -90,6 +93,18 @@ apply_smart() {
       if [ "$want" = "on" ]; then
         settings put system peak_refresh_rate 60.0 || return 1
         settings put system min_refresh_rate 60.0 || return 1
+        # 60 Hz and 90 Hz change the same keys. Keep one on.
+        set_state hz90 off
+      else
+        settings delete system peak_refresh_rate >/dev/null 2>&1
+        settings delete system min_refresh_rate >/dev/null 2>&1
+      fi
+      ;;
+    hz90)
+      if [ "$want" = "on" ]; then
+        settings put system peak_refresh_rate 90.0 || return 1
+        settings put system min_refresh_rate 90.0 || return 1
+        set_state hz60 off
       else
         settings delete system peak_refresh_rate >/dev/null 2>&1
         settings delete system min_refresh_rate >/dev/null 2>&1
@@ -277,6 +292,151 @@ apply_smart() {
       if [ "$want" = "on" ]; then
         # One-shot job. It runs in the background and needs no revert.
         nohup sh -c 'cmd package compile -m speed -a' >/dev/null 2>&1 &
+      fi
+      ;;
+    cam60)
+      # Samsung stores camera features in camera-feature.xml. The system file
+      # is read-only, so write a patched copy into the module overlay folder.
+      # Magisk mounts it at the next boot.
+      dst="$MODDIR/system/cameradata/camera-feature.xml"
+      if [ "$want" = "on" ]; then
+        [ -n "$MODDIR" ] || return 1
+        [ -f "$dst" ] && grep -q 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"' "$dst" && return 0
+        src=""
+        for c in /system/cameradata/camera-feature.xml /system/etc/camera-feature.xml /vendor/etc/camera-feature.xml /product/etc/camera-feature.xml; do
+          [ -f "$c" ] && { src="$c"; break; }
+        done
+        [ -n "$src" ] || return 1
+        grep -q '</resources>' "$src" || return 1
+        mkdir -p "${dst%/*}" 2>/dev/null || return 1
+        tmp="$dst.tmp"
+        # Keep every line except the closing tag. Fix an existing 60 fps line.
+        sed -e 's/\(name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"[^>]*\)value="[^"]*"/\1value="true"/' \
+            -e 's/\(name="SUPPORT_PRO_VIDEO_WIDE_LENS_60FPS"[^>]*\)value="[^"]*"/\1value="true"/' \
+            "$src" | grep -v '</resources>' > "$tmp" || { rm -f "$tmp"; return 1; }
+        if ! grep -q 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"' "$tmp"; then
+          tmpl=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080"' "$tmp" | head -n 1)
+          [ -n "$tmpl" ] || tmpl=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_30FPS"' "$tmp" | head -n 1)
+          [ -n "$tmpl" ] || tmpl=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1280X720"' "$tmp" | head -n 1)
+          [ -n "$tmpl" ] || { rm -f "$tmp"; return 1; }
+          line=$(echo "$tmpl" | sed 's/name="[^"]*"/name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"/; s/value="[^"]*"/value="true"/')
+          echo "    $line" >> "$tmp"
+        fi
+        if ! grep -q 'name="SUPPORT_PRO_VIDEO_WIDE_LENS_60FPS"' "$tmp"; then
+          echo '    <local name="SUPPORT_PRO_VIDEO_WIDE_LENS_60FPS" value="true"/>' >> "$tmp"
+        fi
+        echo '</resources>' >> "$tmp"
+        mv "$tmp" "$dst" 2>/dev/null || { rm -f "$tmp"; return 1; }
+        chmod 0644 "$dst" 2>/dev/null
+        chmod 0755 "${dst%/*}" "${dst%/*/*}" 2>/dev/null
+      else
+        rm -f "$dst" 2>/dev/null
+        rmdir "${dst%/*}" "${dst%/*/*}" 2>/dev/null
+      fi
+      ;;
+    a23big)
+      # Boost the fastest CPU cluster (the 4 big cores). On the A23 4G this is
+      # the Cortex-A73 cluster at 2.4 GHz (Snapdragon 680).
+      best=""
+      bestmax=0
+      for f in /sys/devices/system/cpu/cpufreq/policy*/cpuinfo_max_freq; do
+        [ -f "$f" ] || continue
+        v=$(cat "$f" 2>/dev/null)
+        [ -n "$v" ] || continue
+        [ "$v" -gt "$bestmax" ] 2>/dev/null || continue
+        bestmax=$v
+        best=${f%/cpuinfo_max_freq}
+      done
+      [ -n "$best" ] || return 1
+      gf="$best/scaling_governor"
+      [ -f "$gf" ] || return 1
+      if [ "$want" = "on" ]; then
+        avail=$(cat "$best/scaling_available_governors" 2>/dev/null)
+        case " $avail " in *" performance "*) ;; *) return 1 ;; esac
+        [ -f "$DATA/a23big.orig" ] || echo "$(basename "$best")=$(cat "$gf" 2>/dev/null)" > "$DATA/a23big.orig"
+        echo performance > "$gf" 2>/dev/null || return 1
+      else
+        if [ -f "$DATA/a23big.orig" ]; then
+          IFS='=' read -r pol gov < "$DATA/a23big.orig"
+          [ -n "$pol" ] && [ -n "$gov" ] && echo "$gov" > "/sys/devices/system/cpu/cpufreq/$pol/scaling_governor" 2>/dev/null
+          rm -f "$DATA/a23big.orig"
+        fi
+      fi
+      ;;
+    iosched)
+      # Set the internal storage I/O scheduler to deadline (first choice).
+      if [ "$want" = "on" ]; then
+        if [ ! -f "$DATA/iosched.orig" ]; then
+          : > "$DATA/iosched.orig"
+          for f in /sys/block/*/queue/scheduler; do
+            [ -f "$f" ] || continue
+            dev=$(basename "$(dirname "$(dirname "$f")")")
+            case "$dev" in loop*|ram*|zram*) continue ;; esac
+            cur=$(sed -n 's/.*\[\([^]]*\)\].*/\1/p' "$f" 2>/dev/null)
+            echo "$dev=$cur" >> "$DATA/iosched.orig"
+          done
+        fi
+        [ -s "$DATA/iosched.orig" ] || return 1
+        wrote=0
+        while IFS='=' read -r dev cur; do
+          [ -n "$dev" ] || continue
+          f="/sys/block/$dev/queue/scheduler"
+          [ -f "$f" ] || continue
+          avail=$(tr -d '[]' < "$f" 2>/dev/null)
+          pick=""
+          for s in deadline mq-deadline none; do
+            case " $avail " in *" $s "*) pick="$s"; break ;; esac
+          done
+          [ -n "$pick" ] || continue
+          echo "$pick" > "$f" 2>/dev/null && wrote=1
+        done < "$DATA/iosched.orig"
+        [ "$wrote" = 1 ] || return 1
+      else
+        if [ -f "$DATA/iosched.orig" ]; then
+          while IFS='=' read -r dev cur; do
+            [ -n "$dev" ] && [ -n "$cur" ] || continue
+            echo "$cur" > "/sys/block/$dev/queue/scheduler" 2>/dev/null
+          done < "$DATA/iosched.orig"
+          rm -f "$DATA/iosched.orig"
+        fi
+      fi
+      ;;
+    cache)
+      # Keep more files in RAM cache (vm.vfs_cache_pressure).
+      f=/proc/sys/vm/vfs_cache_pressure
+      [ -f "$f" ] || return 1
+      if [ "$want" = "on" ]; then
+        [ -f "$DATA/cache.orig" ] || cat "$f" > "$DATA/cache.orig" 2>/dev/null
+        echo 50 > "$f" 2>/dev/null || return 1
+      else
+        if [ -f "$DATA/cache.orig" ]; then
+          echo "$(cat "$DATA/cache.orig")" > "$f" 2>/dev/null
+          rm -f "$DATA/cache.orig"
+        else
+          echo 100 > "$f" 2>/dev/null || return 1
+        fi
+      fi
+      ;;
+    tcp)
+      # Use a faster network congestion control if the kernel has one.
+      f=/proc/sys/net/ipv4/tcp_congestion_control
+      a=/proc/sys/net/ipv4/tcp_available_congestion_control
+      [ -f "$f" ] || return 1
+      if [ "$want" = "on" ]; then
+        avail=$(cat "$a" 2>/dev/null)
+        pick=""
+        for c in bbr westwood cubic; do
+          case " $avail " in *" $c "*) pick="$c"; break ;; esac
+        done
+        [ -n "$pick" ] || return 1
+        [ "$pick" = "$(cat "$f" 2>/dev/null)" ] && return 1
+        [ -f "$DATA/tcp.orig" ] || cat "$f" > "$DATA/tcp.orig" 2>/dev/null
+        echo "$pick" > "$f" 2>/dev/null || return 1
+      else
+        if [ -f "$DATA/tcp.orig" ]; then
+          echo "$(cat "$DATA/tcp.orig")" > "$f" 2>/dev/null
+          rm -f "$DATA/tcp.orig"
+        fi
       fi
       ;;
     *)

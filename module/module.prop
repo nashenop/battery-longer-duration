@@ -1,6 +1,6 @@
 id=battery_longer_duration
 name=Battery Longer Duration
-version=v1.0.4
-versionCode=5
+version=v1.0.5
+versionCode=6
 author=you
-description=One UI 5.1 battery tweaks with a WebView UI. Switches run real root commands. Saved tweaks apply again at boot. Open the Web UI from your root manager (WebUI X, MMRL, KernelSU, APatch).
+description=One UI 5.1 battery, system, performance and camera tweaks with a WebView UI, tuned for the Galaxy A23 4G. Switches run real root commands. Saved tweaks apply again at boot. Open the Web UI from your root manager (WebUI X, MMRL, KernelSU, APatch).
