@@ -25,28 +25,28 @@ jobs:
         run: |
           set -e
           sha256sum -c <<'EOF'
-f0f74d7f70d94324be118c462f8597320b617e2ad73b30568ea012b24fe7675e  .release/part-00
-c2d00ad59cd951c71667503e143dfc7fff0514dd07f52769deabf6ae9c4e460d  .release/part-01
-bb56e8b9b4505cee381e342db2e2765da968a4ebbdfb89eea8a367c28072ab4e  .release/part-02
-11ac09769b8a697f56cdb3802daa81311fec374b7c245a9d9ad2e49aec5a5636  .release/part-03
-429c8cec0bc2c0cd290bae1fc996dec80b970eb9ec2250a015ad49ade605f86e  .release/part-04
-0febd2cb801789b85d9995e83037f5628365a438b46d6a6f2a8e3b56c376fb5d  .release/part-05
-fa590b4e2dd44a4e96525911fb86a6bd851de2db8744148d9df2f1e4730f4d28  .release/part-06
-dc1eb716636518b63fca1426ce3c8f927dc949bb52bef8853613a3002af9ed41  .release/part-07
-e9bc32885317def9b6b255b41991ab106add4355d1c9d52a29c22e73ca1e28f6  .release/part-08
-d36964e4889018b0c8e92a178bb82e077cc8d76844d7fb9798c2fa522353507f  .release/part-09
-dff91c3a112953ce8e72684378650c419bab941159f9cf6ad6dfdaf620042e8f  .release/part-10
-0ce06adc90b3bb24b77cb63ad5766fab9741a5b00cf14de753cb9487d8b9d6dc  .release/part-11
-8aeb48f89f0d51c7409c17b7d4e2fec38cd8dfa9f280890e8198f51b1280b6dd  .release/part-12
-64edc24f60d21b9b511ab8e1e3c1adb2c7b2cf2ba880ec27f33ae25cb7a5d9c9  .release/part-13
-dc4d078ca1696f2a5608ff657eaeeecf947142b7dbad0423df7a49e54ffe12e7  .release/part-14
+          f0f74d7f70d94324be118c462f8597320b617e2ad73b30568ea012b24fe7675e  .release/part-00
+          c2d00ad59cd951c71667503e143dfc7fff0514dd07f52769deabf6ae9c4e460d  .release/part-01
+          bb56e8b9b4505cee381e342db2e2765da968a4ebbdfb89eea8a367c28072ab4e  .release/part-02
+          11ac09769b8a697f56cdb3802daa81311fec374b7c245a9d9ad2e49aec5a5636  .release/part-03
+          429c8cec0bc2c0cd290bae1fc996dec80b970eb9ec2250a015ad49ade605f86e  .release/part-04
+          0febd2cb801789b85d9995e83037f5628365a438b46d6a6f2a8e3b56c376fb5d  .release/part-05
+          fa590b4e2dd44a4e96525911fb86a6bd851de2db8744148d9df2f1e4730f4d28  .release/part-06
+          dc1eb716636518b63fca1426ce3c8f927dc949bb52bef8853613a3002af9ed41  .release/part-07
+          e9bc32885317def9b6b255b41991ab106add4355d1c9d52a29c22e73ca1e28f6  .release/part-08
+          d36964e4889018b0c8e92a178bb82e077cc8d76844d7fb9798c2fa522353507f  .release/part-09
+          dff91c3a112953ce8e72684378650c419bab941159f9cf6ad6dfdaf620042e8f  .release/part-10
+          0ce06adc90b3bb24b77cb63ad5766fab9741a5b00cf14de753cb9487d8b9d6dc  .release/part-11
+          8aeb48f89f0d51c7409c17b7d4e2fec38cd8dfa9f280890e8198f51b1280b6dd  .release/part-12
+          64edc24f60d21b9b511ab8e1e3c1adb2c7b2cf2ba880ec27f33ae25cb7a5d9c9  .release/part-13
+          dc4d078ca1696f2a5608ff657eaeeecf947142b7dbad0423df7a49e54ffe12e7  .release/part-14
           EOF
 
       - name: Rebuild the zip from parts
         run: |
           set -e
           mkdir -p dist
-          cat .release/part-* | tr -d "\n\r " | base64 -d > dist/battery_longer_duration-v1.2.0.zip
+          cat .release/part-* | tr -d '\n\r ' | base64 -d > dist/battery_longer_duration-v1.2.0.zip
           echo "f5999610d501e92b20a8da2e1a976413d40e7d81d64917954f7f0fe4e6c78332  dist/battery_longer_duration-v1.2.0.zip" | sha256sum -c -
           rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip dist/battery_longer_duration-v1.0.2.zip dist/battery_longer_duration-v1.0.3.zip dist/battery_longer_duration-v1.0.4.zip dist/battery_longer_duration-v1.0.5.zip dist/battery_longer_duration-v1.0.6.zip dist/battery_longer_duration-v1.0.7.zip dist/battery_longer_duration-v1.0.8.zip dist/battery_longer_duration-v1.0.9.zip dist/battery_longer_duration-v1.1.0.zip
           unzip -o -q dist/battery_longer_duration-v1.2.0.zip -d module
