@@ -257,10 +257,10 @@
     {
       id: "cam60",
       title: "1080p 60 fps video",
-      subtitle: "Adds the 1080p 60 fps mode to the Samsung Camera. Reboot to apply. If the mode does not show, clear the Camera app data. The Snapdragon 680 is made for 1080p at 30 fps, so frames may drop or the app may close.",
+      subtitle: "Adds the 1080p 60 fps video mode to the Samsung Camera. Turn it on, then reboot. The switch clears the Camera app data so the Camera reads the new list. If the mode still does not show, open Settings → Apps → Camera → Storage → Clear data. Frames may drop or the Camera app may close.",
       minutes: 0,
       on: false,
-      cmd: "patch camera-feature.xml: BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS = true",
+      cmd: "patch camera-feature.xml: BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS = true + pro_video",
       icon: ICON.cam,
     },
   ];

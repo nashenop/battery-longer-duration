@@ -297,41 +297,97 @@ apply_smart() {
     cam60)
       # Samsung stores camera features in camera-feature.xml. The system file
       # is read-only, so write a patched copy into the module overlay folder.
-      # Magisk mounts it at the next boot.
-      dst="$MODDIR/system/cameradata/camera-feature.xml"
+      # Magisk mounts it at the next boot. The overlay goes to the same path as
+      # the real file (for example /system/cameradata/camera-feature.xml).
+      KEY="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"
+      PRO="SUPPORT_PRO_VIDEO_WIDE_LENS_60FPS"
       if [ "$want" = "on" ]; then
-        [ -n "$MODDIR" ] || return 1
-        [ -f "$dst" ] && grep -q 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"' "$dst" && return 0
+        [ -n "$MODDIR" ] && [ -d "$MODDIR" ] || { FAIL_MSG="cam60: module folder not found"; return 1; }
         src=""
-        for c in /system/cameradata/camera-feature.xml /system/etc/camera-feature.xml /vendor/etc/camera-feature.xml /product/etc/camera-feature.xml; do
-          [ -f "$c" ] && { src="$c"; break; }
+        dst=""
+        for c in /system/cameradata/camera-feature.xml /system/cameradata/camera-features.xml /vendor/etc/camera-feature.xml /product/etc/cameradata/camera-feature.xml /product/etc/camera-feature.xml /system/etc/camera-feature.xml; do
+          if [ -f "$c" ]; then
+            src="$c"
+            dst="$MODDIR$c"
+            break
+          fi
         done
-        [ -n "$src" ] || return 1
-        grep -q '</resources>' "$src" || return 1
-        mkdir -p "${dst%/*}" 2>/dev/null || return 1
-        tmp="$dst.tmp"
-        # Keep every line except the closing tag. Fix an existing 60 fps line.
-        sed -e 's/\(name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"[^>]*\)value="[^"]*"/\1value="true"/' \
-            -e 's/\(name="SUPPORT_PRO_VIDEO_WIDE_LENS_60FPS"[^>]*\)value="[^"]*"/\1value="true"/' \
-            "$src" | grep -v '</resources>' > "$tmp" || { rm -f "$tmp"; return 1; }
-        if ! grep -q 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"' "$tmp"; then
-          tmpl=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080"' "$tmp" | head -n 1)
-          [ -n "$tmpl" ] || tmpl=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_30FPS"' "$tmp" | head -n 1)
-          [ -n "$tmpl" ] || tmpl=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1280X720"' "$tmp" | head -n 1)
-          [ -n "$tmpl" ] || { rm -f "$tmp"; return 1; }
-          line=$(echo "$tmpl" | sed 's/name="[^"]*"/name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS"/; s/value="[^"]*"/value="true"/')
-          echo "    $line" >> "$tmp"
+        [ -n "$src" ] || { FAIL_MSG="cam60: camera-feature.xml not found"; return 1; }
+
+        # Already patched with every flag? Keep it and do not clear Camera data.
+        if [ -f "$dst" ] && grep "name=\"$KEY\"" "$dst" 2>/dev/null | grep -q 'value="true"' \
+          && grep "name=\"$KEY\"" "$dst" 2>/dev/null | grep -q 'pro_video' \
+          && grep "name=\"$PRO\"" "$dst" 2>/dev/null | grep -q 'value="true"'; then
+          return 0
         fi
-        if ! grep -q 'name="SUPPORT_PRO_VIDEO_WIDE_LENS_60FPS"' "$tmp"; then
-          echo '    <local name="SUPPORT_PRO_VIDEO_WIDE_LENS_60FPS" value="true"/>' >> "$tmp"
+
+        grep -q '</resources>' "$src" 2>/dev/null || { FAIL_MSG="cam60: unsupported camera file"; return 1; }
+        mkdir -p "${dst%/*}" 2>/dev/null || { FAIL_MSG="cam60: cannot create overlay folder"; return 1; }
+        tmp="$dst.tmp"
+        tmp2="$dst.tmp2"
+        grep -v '</resources>' "$src" > "$tmp" 2>/dev/null || { rm -f "$tmp"; FAIL_MSG="cam60: cannot read camera file"; return 1; }
+
+        # Reuse an existing 60 fps line, or copy the 1080p / 720p video line.
+        line=$(grep "name=\"$KEY\"" "$tmp" | head -n 1)
+        if [ -n "$line" ]; then
+          grep -v "name=\"$KEY\"" "$tmp" > "$tmp2" 2>/dev/null
+          mv "$tmp2" "$tmp"
+        else
+          line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080"' "$tmp" | head -n 1)
+          [ -n "$line" ] || line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_30FPS"' "$tmp" | head -n 1)
+          [ -n "$line" ] || line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1280X720"' "$tmp" | head -n 1)
+          [ -n "$line" ] || line=$(grep 'name="BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_' "$tmp" | head -n 1)
+          [ -n "$line" ] || { rm -f "$tmp"; FAIL_MSG="cam60: no video line to copy"; return 1; }
+          line=$(echo "$line" | sed "s/name=\"[^\"]*\"/name=\"$KEY\"/")
+        fi
+        case "$line" in
+          *'value="'*) line=$(echo "$line" | sed 's/value="[^"]*"/value="true"/') ;;
+          *'/>'*) line=$(echo "$line" | sed 's# */># value="true"/>#') ;;
+        esac
+        # Add Pro video mode. A 60 fps line without Pro video stays hidden.
+        case "$line" in
+          *supported-mode=*)
+            echo "$line" | grep -q 'supported-mode="[^"]*pro_video' || line=$(echo "$line" | sed 's/supported-mode="\([^"]*\)"/supported-mode="\1,pro_video"/')
+            ;;
+          *'/>'*)
+            line=$(echo "$line" | sed 's# */># supported-mode="video,pro_video"/>#')
+            ;;
+        esac
+        # Turn off features that can crash 1080p 60 fps on weaker phones.
+        for a in super-vdis object-tracking seamless-zoom-support physical-zoom-supported external-storage-support; do
+          case "$line" in
+            *" $a="*) line=$(echo "$line" | sed "s/ $a=\"[^\"]*\"/ $a=\"false\"/g") ;;
+          esac
+        done
+        echo "    $line" >> "$tmp"
+
+        if grep -q "name=\"$PRO\"" "$tmp"; then
+          sed "s/\(name=\"$PRO\"[^>]*\)value=\"[^\"]*\"/\1value=\"true\"/" "$tmp" > "$tmp2" 2>/dev/null
+          mv "$tmp2" "$tmp"
+        else
+          echo "    <local name=\"$PRO\" value=\"true\"/>" >> "$tmp"
         fi
         echo '</resources>' >> "$tmp"
-        mv "$tmp" "$dst" 2>/dev/null || { rm -f "$tmp"; return 1; }
+        mv "$tmp" "$dst" 2>/dev/null || { rm -f "$tmp"; FAIL_MSG="cam60: cannot write overlay file"; return 1; }
         chmod 0644 "$dst" 2>/dev/null
+        chown 0:0 "$dst" 2>/dev/null
         chmod 0755 "${dst%/*}" "${dst%/*/*}" 2>/dev/null
+        # Keep the SELinux label of the real file so the Camera can read it.
+        ctx=$(ls -Z "$src" 2>/dev/null | sed -n 's/^\([^ ]*\) .*/\1/p' | head -n 1)
+        case "$ctx" in
+          u:object_r:*) chcon "$ctx" "$dst" 2>/dev/null ;;
+        esac
+        log "cam60 patched $src -> $dst"
+        # Clear Camera data so the app reads the new video list after reboot.
+        am force-stop com.sec.android.app.camera >/dev/null 2>&1
+        pm clear com.sec.android.app.camera >/dev/null 2>&1
       else
-        rm -f "$dst" 2>/dev/null
-        rmdir "${dst%/*}" "${dst%/*/*}" 2>/dev/null
+        for rel in system/cameradata/camera-feature.xml system/cameradata/camera-features.xml vendor/etc/camera-feature.xml product/etc/cameradata/camera-feature.xml product/etc/camera-feature.xml system/etc/camera-feature.xml; do
+          rm -f "$MODDIR/$rel" 2>/dev/null
+        done
+        rmdir "$MODDIR/system/cameradata" "$MODDIR/system/etc" "$MODDIR/vendor/etc" "$MODDIR/product/etc/cameradata" "$MODDIR/product/etc" "$MODDIR/system" "$MODDIR/vendor" "$MODDIR/product" 2>/dev/null
+        am force-stop com.sec.android.app.camera >/dev/null 2>&1
+        pm clear com.sec.android.app.camera >/dev/null 2>&1
       fi
       ;;
     a23big)
@@ -456,6 +512,7 @@ case "$1" in
       echo "ERR missing tweak id"
       exit 1
     fi
+    FAIL_MSG=""
     apply_smart "$id" "$want"
     rc=$?
     if [ $rc -eq 0 ]; then
@@ -466,8 +523,8 @@ case "$1" in
       echo "ERR unknown tweak $id"
       exit 1
     else
-      log "$want $id FAILED"
-      echo "ERR $id failed on this phone"
+      log "$want $id FAILED ${FAIL_MSG}"
+      echo "ERR ${FAIL_MSG:-$id failed on this phone}"
       exit 1
     fi
     ;;
