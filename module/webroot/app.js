@@ -17,8 +17,35 @@
     );
   }
 
+  // Run the automatic optimizer (bin/optimize.sh) from the same module folder.
+  function autoCmd(args) {
+    return (
+      "PATH=/system/bin:/system/xbin:/vendor/bin:/sbin:$PATH; " +
+      `M=/data/adb/modules/${MODULE_ID}; ` +
+      `[ -f "$M/bin/optimize.sh" ] || M=/data/adb/modules_update/${MODULE_ID}; ` +
+      `[ -f "$M/bin/optimize.sh" ] || { echo "ERR bin/optimize.sh is not in /data/adb/modules/${MODULE_ID}"; exit 1; }; ` +
+      `/system/bin/sh "$M/bin/optimize.sh" ${args} 2>&1`
+    );
+  }
+
+  // Automatic system optimization. Always on; these rows have no switch.
+  // Each key matches one line of "optimize.sh status".
+  const AUTO_META = [
+    { key: "freezer", title: "Freeze cached apps", sub: "Apps kept in RAM are frozen in the background. They reopen where you left them." },
+    { key: "standby", title: "App standby active", sub: "Unused apps cannot run in the background." },
+    { key: "restriction", title: "Auto-restriction on", sub: "Unused apps lose permissions and free space." },
+    { key: "adaptive", title: "Adaptive battery on", sub: "Android limits battery for apps you do not use." },
+    { key: "data", title: "Mobile data off with Wi-Fi", sub: "The mobile radio stays off while Wi-Fi is connected. Mobile data returns when Wi-Fi is off." },
+    { key: "wifi", title: "Wi-Fi power save", sub: "The Wi-Fi modem sleeps between packets." },
+    { key: "doze", title: "Short Doze timers", sub: "The phone enters deep sleep about 1 minute after the screen is off. Alarms can arrive a bit later." },
+    { key: "sysctl", title: "Kernel and disk tuning", sub: "Storage writes run in batches and kernel logs stay quiet, so the CPU and storage wake less." },
+    { key: "sched", title: "Light storage scheduler", sub: "Uses deadline or mq-deadline for the internal storage." },
+    { key: "tcp", title: "Efficient network control", sub: "Uses BBR or westwood when the kernel has it." },
+  ];
+
   // ---------- estimate model ----------
   const BASE_MINUTES = 750; // 12h 30m with no extra savings
+  const AUTO_MINUTES = 90; // rough gain from the automatic optimizer
   const FULL_RING = 2 * Math.PI * 86;
 
   // icon paths are 24x24 SVG paths
@@ -479,6 +506,10 @@
   const bridgeBar = $("bridgeBar");
   const camDiagBtn = $("camDiagBtn");
   const camDiagOut = $("camDiagOut");
+  const autoListEl = $("autoList");
+  const autoBtn = $("autoBtn");
+  const autoStateEl = $("autoState");
+  const autoState = {};
 
   let bridge = false;
   let toastTimer = null;
@@ -797,6 +828,66 @@
     });
   }
 
+  const CHECK_PATH = "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z";
+
+  function buildAuto() {
+    autoListEl.innerHTML = "";
+    AUTO_META.forEach((item) => {
+      const li = document.createElement("li");
+      const on = !!autoState[item.key];
+      li.className = "auto-item" + (on ? " on" : "");
+      const check = document.createElement("span");
+      check.className = "auto-check";
+      check.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="${CHECK_PATH}"/></svg>`;
+      const text = document.createElement("span");
+      text.className = "opt-text";
+      text.innerHTML = `<span class="opt-title">${item.title}</span><span class="opt-sub">${item.sub}</span>`;
+      li.append(check, text);
+      autoListEl.appendChild(li);
+    });
+    const active = AUTO_META.filter((item) => autoState[item.key]).length;
+    autoStateEl.textContent = `${active} of ${AUTO_META.length} active`;
+  }
+
+  // Ask the phone which automatic optimizations are active now.
+  async function loadAuto() {
+    if (!bridge) {
+      buildAuto();
+      autoStateEl.textContent = "Needs root";
+      return;
+    }
+    const r = await run(autoCmd("status"));
+    if (!r.ok) {
+      buildAuto();
+      autoStateEl.textContent = errorText(r);
+      return;
+    }
+    r.out.split(/\r?\n/).forEach((line) => {
+      const m = line.trim().match(/^([a-z]+)=([01])$/);
+      if (m) autoState[m[1]] = m[2] === "1";
+    });
+    buildAuto();
+  }
+
+  autoBtn.addEventListener("click", async () => {
+    if (!bridge) {
+      ping(bridgeErr || ("No root bridge. " + HINT));
+      return;
+    }
+    autoBtn.disabled = true;
+    try {
+      const r = await run(autoCmd("apply"));
+      if (!r.ok) {
+        ping(errorText(r));
+        return;
+      }
+      await loadAuto();
+      ping("System optimized");
+    } finally {
+      autoBtn.disabled = false;
+    }
+  });
+
   function rebuild() {
     buildList(SETTINGS, optionsEl, "set");
     buildList(ROOT, rootEl, "root");
@@ -819,7 +910,7 @@
 
   function render(pop) {
     const extra = extraMinutes();
-    const total = BASE_MINUTES + extra;
+    const total = BASE_MINUTES + AUTO_MINUTES + extra;
     const rootGain =
       sumMinutes(ROOT) +
       sumMinutes(SYSTEM) +
@@ -830,8 +921,8 @@
 
     durationEl.textContent = fmt(total);
     gainText.textContent = rootGain > 0
-      ? `+${fmt(extra)} longer · +${fmt(rootGain)} from root/system`
-      : `+${fmt(extra)} longer than default`;
+      ? `+${fmt(AUTO_MINUTES + extra)} longer · +${fmt(rootGain)} from root/system`
+      : `+${fmt(AUTO_MINUTES + extra)} longer than stock`;
 
     const pct = Math.min(100, Math.round((total / 1440) * 100));
     percentEl.textContent = pct;
@@ -962,6 +1053,7 @@
     rebuild();
     syncChips();
     render(false);
+    loadAuto();
     tick();
     setInterval(tick, 30000);
   }

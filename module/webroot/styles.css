@@ -382,6 +382,35 @@ body.dark .option.ff.on .opt-icon { background: #0f3330; color: #5fd6c8; }
 }
 body.dark .cam-diag { background: #181a20; }
 
+/* Automatic system optimization */
+.badge.auto { background: #0f9d58; }
+.auto-list { list-style: none; }
+.auto-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+}
+.auto-item + .auto-item { margin-top: 2px; }
+.auto-check {
+  width: 40px; height: 40px;
+  flex-shrink: 0;
+  border-radius: 13px;
+  display: grid; place-items: center;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.auto-item.on .auto-check { background: var(--green-soft); color: var(--green); }
+.auto-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 14px;
+}
+.auto-btn { background: #0f9d58; }
+.auto-state { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+
 /* Tip */
 .tip { padding: 18px 22px; display: flex; gap: 12px; align-items: flex-start; }
 .tip h2 { font-size: 15px; margin-bottom: 3px; }
