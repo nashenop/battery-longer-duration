@@ -203,6 +203,51 @@
       cmd: "pm disable-user --user 0 com.samsung.android.dqagent",
       icon: ICON.doc,
     },
+    {
+      id: "doze",
+      title: "Deep Doze (short idle timers)",
+      subtitle: "Changes Android's Doze timers (device_idle_constants). The phone goes into deep sleep about 1 minute after the screen is off, so apps wake less. Alarms and messages can arrive a bit later.",
+      minutes: 85,
+      on: false,
+      cmd: "settings put global device_idle_constants inactive_to=30000,idle_after_inactive_to=60000,...",
+      icon: ICON.sleep,
+    },
+    {
+      id: "gmsbg",
+      title: "Restrict Google Play Services in the background",
+      subtitle: "Removes the background-run permission (app op RUN_ANY_IN_BACKGROUND) from Google Play Services. Saves a lot of battery when the phone is idle. Push notifications (Gmail, chats) can arrive late. The switch off gives the permission back.",
+      minutes: 60,
+      on: false,
+      cmd: "cmd appops set com.google.android.gms RUN_ANY_IN_BACKGROUND ignore",
+      icon: ICON.bulb,
+    },
+    {
+      id: "freezer",
+      title: "Freeze cached apps",
+      subtitle: "Sets cached_apps_freezer to enabled. Android freezes apps kept in background RAM, so they use no CPU. Apps reopen where you left them. The switch off returns to the Android default.",
+      minutes: 35,
+      on: false,
+      cmd: "settings put global cached_apps_freezer enabled",
+      icon: ICON.chip,
+    },
+    {
+      id: "screenoff",
+      title: "Screen off after 15 seconds",
+      subtitle: "Sets screen_off_timeout to 15000 ms. The screen turns off faster, so it uses less power. The switch off puts your old timeout back.",
+      minutes: 30,
+      on: false,
+      cmd: "settings put system screen_off_timeout 15000",
+      icon: ICON.moon,
+    },
+    {
+      id: "dataon",
+      title: "Turn off mobile data always on",
+      subtitle: "Sets mobile_data_always_on to 0. The phone drops mobile data when Wi-Fi is on, so the radio works less. Mobile data still works when Wi-Fi is off.",
+      minutes: 25,
+      on: false,
+      cmd: "settings put global mobile_data_always_on 0",
+      icon: ICON.wifi,
+    },
   ];
 
   const PERF = [
@@ -250,6 +295,15 @@
       on: false,
       cmd: "echo performance > /sys/class/kgsl/kgsl-3d0/devfreq/governor",
       icon: ICON.gauge,
+    },
+    {
+      id: "trim",
+      title: "Trim the storage",
+      subtitle: "One-shot: runs fstrim on the storage in the background. Android tells the eMMC chip which blocks are free, so writes stay fast. Safe to run again later.",
+      minutes: 0,
+      on: false,
+      cmd: "sm fstrim",
+      icon: ICON.disk,
     },
   ];
 

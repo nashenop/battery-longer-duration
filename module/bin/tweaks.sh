@@ -14,7 +14,7 @@ LOG="$DATA/tweaks.log"
 # writes an overlay file into $MODDIR/system so Magisk mounts it at boot.
 MODDIR=${BLD_MODDIR:-$(cd "${0%/*}/.." 2>/dev/null && pwd)}
 
-ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile cam60 a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery"
+ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile cam60 a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery doze screenoff freezer gmsbg dataon trim"
 DEFAULT_ON="power adaptive sleep dark bright"
 BLOAT="com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.app.spage"
 DQA="com.samsung.android.dqagent"
@@ -585,6 +585,79 @@ apply_smart() {
           echo "$(cat "$DATA/tcp.orig")" > "$f" 2>/dev/null
           rm -f "$DATA/tcp.orig"
         fi
+      fi
+      ;;
+    doze)
+      # Short Doze timers: the phone goes into deep sleep about 1 minute after
+      # the screen is off. Save the old value once and put it back on off.
+      DOZE="inactive_to=30000,sensing_to=0,locating_to=0,location_accuracy=20.0,motion_inactive_to=0,idle_after_inactive_to=60000,idle_pending_to=60000,max_idle_pending_to=120000,idle_pending_factor=2.0,idle_to=900000,max_idle_to=21600000,idle_factor=2.0,min_time_to_alarm=600000,light_after_inactive_to=30000,light_idle_to=300000,light_idle_factor=2.0,light_max_idle_to=900000,light_idle_maintenance_min_budget=30000,light_idle_maintenance_max_budget=60000,min_light_maintenance_time=5000,min_deep_maintenance_time=30000"
+      if [ "$want" = "on" ]; then
+        if [ ! -f "$DATA/doze.orig" ]; then
+          cur=$(settings get global device_idle_constants 2>/dev/null)
+          case "$cur" in ''|null) cur=null ;; esac
+          echo "$cur" > "$DATA/doze.orig"
+        fi
+        settings put global device_idle_constants "$DOZE" || return 1
+      else
+        if [ -f "$DATA/doze.orig" ]; then
+          cur=$(cat "$DATA/doze.orig" 2>/dev/null)
+          if [ -z "$cur" ] || [ "$cur" = "null" ]; then
+            settings delete global device_idle_constants >/dev/null 2>&1
+          else
+            settings put global device_idle_constants "$cur" || return 1
+          fi
+          rm -f "$DATA/doze.orig"
+        else
+          settings delete global device_idle_constants >/dev/null 2>&1
+        fi
+      fi
+      ;;
+    screenoff)
+      if [ "$want" = "on" ]; then
+        if [ ! -f "$DATA/screenoff.orig" ]; then
+          cur=$(settings get system screen_off_timeout 2>/dev/null)
+          case "$cur" in ''|null) cur=30000 ;; esac
+          echo "$cur" > "$DATA/screenoff.orig"
+        fi
+        settings put system screen_off_timeout 15000 || return 1
+      else
+        cur=30000
+        [ -f "$DATA/screenoff.orig" ] && cur=$(cat "$DATA/screenoff.orig" 2>/dev/null)
+        case "$cur" in ''|null) cur=30000 ;; esac
+        settings put system screen_off_timeout "$cur" || return 1
+        rm -f "$DATA/screenoff.orig"
+      fi
+      ;;
+    freezer)
+      if [ "$want" = "on" ]; then
+        settings put global cached_apps_freezer enabled || return 1
+      else
+        settings put global cached_apps_freezer device_default || return 1
+      fi
+      ;;
+    gmsbg)
+      # Google Play Services is the biggest background drain on most phones.
+      # Remove its permission to run in the background. The switch off restores it.
+      pm list packages 2>/dev/null | grep -q 'package:com.google.android.gms' || return 1
+      if [ "$want" = "on" ]; then
+        cmd appops set com.google.android.gms RUN_ANY_IN_BACKGROUND ignore >/dev/null 2>&1 || return 1
+        cmd appops set com.google.android.gms RUN_IN_BACKGROUND ignore >/dev/null 2>&1
+      else
+        cmd appops set com.google.android.gms RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1 || return 1
+        cmd appops set com.google.android.gms RUN_IN_BACKGROUND allow >/dev/null 2>&1
+      fi
+      ;;
+    dataon)
+      if [ "$want" = "on" ]; then
+        settings put global mobile_data_always_on 0 || return 1
+      else
+        settings put global mobile_data_always_on 1 || return 1
+      fi
+      ;;
+    trim)
+      if [ "$want" = "on" ]; then
+        # One-shot job. It runs in the background and needs no revert.
+        nohup sh -c 'sm fstrim' >/dev/null 2>&1 &
       fi
       ;;
     *)
