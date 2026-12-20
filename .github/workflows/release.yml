@@ -37,7 +37,7 @@ jobs:
           a17d14199e9b5a42bfff09eea0ec02a763cfe538c43b8e0b3b2a56cdfd92fe75  .release/part-09
           114ceb74b5b938cbf8f46033dc2ecf35e8fd6676fb11bc2b7053632936fb158b  .release/part-10
           a3380baeaafecd7a930420265ac1a7801f757894ba2b5fdda45f5d4e604b3f9f  .release/part-11
-          8cb9a44a5e7a1fa29ab4e4780f7fd7d19234042bef512705c356cd731343c403  .release/part-12
+          25cd52d36f82714b7b8dbac8d168b1c9aee95ffd038ec4764f4aeb60c25b2c70  .release/part-12
           EOF
 
       - name: Rebuild the zip from parts
