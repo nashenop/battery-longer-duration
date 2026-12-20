@@ -14,7 +14,7 @@ LOG="$DATA/tweaks.log"
 # writes an overlay file into $MODDIR/system so Magisk mounts it at boot.
 MODDIR=${BLD_MODDIR:-$(cd "${0%/*}/.." 2>/dev/null && pwd)}
 
-ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile cam60 a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery doze screenoff freezer gmsbg dataon battprotect nospeed wifisave gmsdoze deepsleep datasaver trim"
+ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile cam60 a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery doze screenoff freezer gmsbg dataon battprotect nospeed wifisave gmsdoze deepsleep datasaver trim lmk netbuff cachetrim"
 DEFAULT_ON="power adaptive sleep dark bright"
 BLOAT="com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.app.spage"
 DQA="com.samsung.android.dqagent"
@@ -842,6 +842,76 @@ apply_smart() {
       if [ "$want" = "on" ]; then
         # One-shot job. It runs in the background and needs no revert.
         nohup sh -c 'sm fstrim' >/dev/null 2>&1 &
+      fi
+      ;;
+    lmk)
+      # Low Memory Killer daemon (lmkd): free the heaviest task first and kill
+      # a bit sooner when memory pressure is high. Android reads ro.lmk.* at
+      # start, so we save the old values and ask lmkd to reload them.
+      command -v resetprop >/dev/null 2>&1 || { FAIL_MSG="lmk: resetprop not found"; return 1; }
+      f="$DATA/lmk.orig"
+      if [ "$want" = "on" ]; then
+        [ -f "$f" ] || : > "$f"
+        for k in kill_heaviest_task psi_partial_stall_ms psi_complete_stall_ms kill_timeout_ms; do
+          if ! grep -q "^$k=" "$f" 2>/dev/null; then
+            cur=$(getprop "ro.lmk.$k" 2>/dev/null)
+            echo "$k=$cur" >> "$f"
+          fi
+        done
+        resetprop ro.lmk.kill_heaviest_task true >/dev/null 2>&1 || { FAIL_MSG="lmk: cannot set kill_heaviest_task"; return 1; }
+        resetprop ro.lmk.psi_partial_stall_ms 120 >/dev/null 2>&1
+        resetprop ro.lmk.psi_complete_stall_ms 500 >/dev/null 2>&1
+        resetprop ro.lmk.kill_timeout_ms 150 >/dev/null 2>&1
+      else
+        if [ -f "$f" ]; then
+          while IFS='=' read -r k v; do
+            [ -n "$k" ] || continue
+            if [ -n "$v" ]; then
+              resetprop "ro.lmk.$k" "$v" >/dev/null 2>&1
+            else
+              resetprop --delete "ro.lmk.$k" >/dev/null 2>&1
+            fi
+          done < "$f"
+          rm -f "$f"
+        fi
+      fi
+      # Ask lmkd to reload its properties. Never stop lmkd: the phone would
+      # have no memory killer while it restarts.
+      setprop lmkd.reinit 1 >/dev/null 2>&1
+      ;;
+    netbuff)
+      # Bigger TCP buffers for faster downloads on mobile data and Wi-Fi.
+      sf="$DATA/netbuff.orig"
+      if [ "$want" = "on" ]; then
+        [ -f "$sf" ] || : > "$sf"
+        wrote=0
+        for kv in "/proc/sys/net/ipv4/tcp_rmem|4096 131072 6291456" "/proc/sys/net/ipv4/tcp_wmem|4096 16384 4194304" "/proc/sys/net/core/rmem_max|6291456" "/proc/sys/net/core/wmem_max|4194304"; do
+          f=${kv%%|*}
+          val=${kv#*|}
+          [ -f "$f" ] || continue
+          if ! grep -q "^$f=" "$sf" 2>/dev/null; then
+            echo "$f=$(cat "$f" 2>/dev/null)" >> "$sf"
+          fi
+          echo "$val" > "$f" 2>/dev/null && wrote=1
+        done
+        [ "$wrote" = 1 ] || { rm -f "$sf"; FAIL_MSG="netbuff: TCP buffer files not found"; return 1; }
+      else
+        if [ -f "$sf" ]; then
+          while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            f=${line%%=*}
+            val=${line#*=}
+            [ -n "$f" ] && [ -n "$val" ] || continue
+            echo "$val" > "$f" 2>/dev/null
+          done < "$sf"
+          rm -f "$sf"
+        fi
+      fi
+      ;;
+    cachetrim)
+      # One-shot: free app caches now. Apps rebuild them when needed.
+      if [ "$want" = "on" ]; then
+        pm trim-caches 999999999999 >/dev/null 2>&1 || { FAIL_MSG="cachetrim: pm trim-caches failed"; return 1; }
       fi
       ;;
     *)

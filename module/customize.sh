@@ -11,11 +11,13 @@ fi
 
 ui_print "- Installing Battery Longer Duration"
 ui_print "- Automatic system optimization runs at every boot"
+ui_print "- Automatic debloat runs at every boot and is reversible"
 ui_print "- Web UI: open it from your root manager (WebUI X, MMRL or KernelSU)"
 
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 set_perm "$MODPATH/bin/tweaks.sh" 0 0 0755
 set_perm "$MODPATH/bin/optimize.sh" 0 0 0755
+set_perm "$MODPATH/bin/debloat.sh" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
 set_perm "$MODPATH/action.sh" 0 0 0755
 set_perm "$MODPATH/uninstall.sh" 0 0 0755

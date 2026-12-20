@@ -1,10 +1,10 @@
 #!/system/bin/sh
 # Battery Longer Duration - automatic system optimizer.
 # Usage: optimize.sh apply | revert | status
-# Runs at boot with no switches. It tunes kernel, storage, network and
-# Android runtime values that lower idle power without turning off apps,
-# notifications or CPU speed. Old values are saved in $DATA/auto.orig and
-# put back by revert. The last line starts with OK or ERR.
+# Runs at boot with no switches. It tunes kernel, storage, memory, GPU,
+# network and Android runtime values that lower idle power and RAM pressure
+# without turning off apps, notifications or CPU speed. Old values are saved
+# in $DATA/auto.orig and put back by revert. The last line starts with OK or ERR.
 
 PATH=/system/bin:/system/xbin:/vendor/bin:/sbin:$PATH
 export PATH
@@ -50,6 +50,21 @@ write_keep() {
   echo "$val" > "$f" 2>/dev/null
 }
 
+# Same as set_keep, for DeviceConfig keys (Android 12+ reads some values
+# from DeviceConfig instead of Settings).
+devcfg_keep() {
+  sf="$ORIG/device_config.orig"
+  ns=$1
+  key=$2
+  val=$3
+  if [ ! -f "$sf" ] || ! grep -q "^$ns $key=" "$sf" 2>/dev/null; then
+    cur=$(device_config get "$ns" "$key" 2>/dev/null | tr -d '\r')
+    [ -n "$cur" ] || cur=null
+    echo "$ns $key=$cur" >> "$sf"
+  fi
+  device_config put "$ns" "$key" "$val"
+}
+
 # Read one settings value.
 sget() {
   settings get "$1" "$2" 2>/dev/null | tr -d '\r'
@@ -69,20 +84,47 @@ apply_auto() {
   set_keep global mobile_data_always_on 0 >/dev/null 2>&1 && ok=$((ok + 1))
   # Wi-Fi modem sleeps between packets.
   set_keep global wifi_power_save 1 >/dev/null 2>&1 && ok=$((ok + 1))
+  # No background Wi-Fi or Bluetooth scanning, so the radios wake less.
+  set_keep global wifi_scan_always_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
+  set_keep global ble_scan_always_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   # Short Doze timers.
   set_keep global device_idle_constants "$DOZE" >/dev/null 2>&1 && ok=$((ok + 1))
 
-  # Kernel VM: write to storage in bigger batches, so the chip wakes less.
-  for kv in dirty_writeback_centisecs=6000 dirty_expire_centisecs=3000 dirty_background_ratio=5 dirty_ratio=20; do
+  # Android 13 reads some limits from DeviceConfig. Keep fewer empty app
+  # processes in RAM (24 instead of 32). Apps still reopen normally.
+  if command -v device_config >/dev/null 2>&1; then
+    devcfg_keep activity_manager max_cached_processes 24 >/dev/null 2>&1 && ok=$((ok + 1))
+  fi
+
+  # CPU scheduler: schedutil picks the frequency. Short up delay gives a
+  # fast response; a longer down delay stops needless frequency jumps.
+  for f in /sys/devices/system/cpu/cpufreq/policy*/schedutil/up_rate_limit_us; do
+    [ -f "$f" ] || continue
+    write_keep schedutil.orig "$f" 500 && ok=$((ok + 1))
+    d=${f%/*}/down_rate_limit_us
+    [ -f "$d" ] && write_keep schedutil.orig "$d" 5000 && ok=$((ok + 1))
+  done
+
+  # Kernel VM: batch storage writes (the chip wakes less), swap to zram
+  # instead of dropping app memory (swappiness 100), read swap one page at
+  # a time (page-cluster 0), wake kswapd earlier (watermark 100) and turn
+  # off background compaction when the kernel has it.
+  for kv in dirty_writeback_centisecs=6000 dirty_expire_centisecs=3000 dirty_background_ratio=5 dirty_ratio=10 swappiness=100 page-cluster=0 vfs_cache_pressure=100 watermark_scale_factor=100 compaction_proactiveness=0; do
     k=${kv%%=*}
     v=${kv#*=}
     write_keep sysctl.orig "/proc/sys/vm/$k" "$v" && ok=$((ok + 1))
   done
 
-  # Kernel logging: keep only important messages, so logd works less.
-  write_keep sysctl.orig /proc/sys/kernel/printk "4 4 1 7" && ok=$((ok + 1))
+  # Kernel misc: quiet log, no desktop session autogroups, no global
+  # Qualcomm boost (it pushes heavy tasks to the big cores all the time).
+  for kv in printk:"4 4 1 7" sched_autogroup_enabled:0 sched_boost:0; do
+    k=${kv%%:*}
+    v=${kv#*:}
+    write_keep sysctl.orig "/proc/sys/kernel/$k" "$v" && ok=$((ok + 1))
+  done
 
-  # Storage scheduler: deadline / mq-deadline has less overhead than cfq/bfq.
+  # Storage queue: deadline / mq-deadline scheduler, 512 KB read-ahead,
+  # no I/O statistics or random entropy, 128 queued requests.
   sf="$ORIG/scheduler.orig"
   for f in /sys/block/*/queue/scheduler; do
     [ -f "$f" ] || continue
@@ -102,7 +144,26 @@ apply_auto() {
       echo "$f=$cur" >> "$sf"
     fi
     echo "$pick" > "$f" 2>/dev/null && ok=$((ok + 1))
+    q=${f%/*}
+    for kv in read_ahead_kb=512 iostats=0 add_random=0 rq_affinity=1 nr_requests=128; do
+      k=${kv%%=*}
+      v=${kv#*=}
+      write_keep io.orig "$q/$k" "$v" && ok=$((ok + 1))
+    done
   done
+
+  # GPU (Adreno 610 on the A23 4G): enter the low-power sleep a bit sooner
+  # and use the Adreno idler when the kernel has it.
+  g=/sys/class/kgsl/kgsl-3d0/idle_timer
+  write_keep gpu.orig "$g" 60 && ok=$((ok + 1))
+  idir=/sys/module/adreno_idler/parameters
+  if [ -d "$idir" ]; then
+    for kv in adreno_idler_active=1 adreno_idler_idleworkload=5000 adreno_idler_idlewaitms=400; do
+      k=${kv%%=*}
+      v=${kv#*=}
+      write_keep gpu.orig "$idir/$k" "$v" && ok=$((ok + 1))
+    done
+  fi
 
   # Network: BBR / westwood can finish transfers with fewer retries.
   f=/proc/sys/net/ipv4/tcp_congestion_control
@@ -155,8 +216,27 @@ revert_auto() {
     rm -f "$sf"
   fi
 
-  # Files: sysctl, scheduler, tcp
-  for name in sysctl.orig scheduler.orig; do
+  # DeviceConfig
+  sf="$ORIG/device_config.orig"
+  if [ -f "$sf" ]; then
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      ns=${line%% *}
+      rest=${line#* }
+      key=${rest%%=*}
+      val=${rest#*=}
+      [ -n "$ns" ] && [ -n "$key" ] && [ "$rest" != "$line" ] || continue
+      if [ -z "$val" ] || [ "$val" = null ]; then
+        device_config delete "$ns" "$key" >/dev/null 2>&1
+      else
+        device_config put "$ns" "$key" "$val" >/dev/null 2>&1 || fail=1
+      fi
+    done < "$sf"
+    rm -f "$sf"
+  fi
+
+  # Files: sysctl, scheduler, schedutil, io, gpu
+  for name in sysctl.orig scheduler.orig schedutil.orig io.orig gpu.orig; do
     sf="$ORIG/$name"
     [ -f "$sf" ] || continue
     while IFS= read -r line; do
@@ -201,12 +281,19 @@ status_auto() {
   [ "$v" = 0 ] && echo "data=1" || echo "data=0"
   v=$(sget global wifi_power_save)
   [ "$v" = 1 ] && echo "wifi=1" || echo "wifi=0"
+  v=$(sget global wifi_scan_always_enabled)
+  b=$(sget global ble_scan_always_enabled)
+  if [ "$v" = 0 ] && [ "$b" = 0 ]; then echo "scan=1"; else echo "scan=0"; fi
   case "$(sget global device_idle_constants)" in
     *idle_after_inactive_to=60000*) echo "doze=1" ;;
     *) echo "doze=0" ;;
   esac
+  [ -f "$ORIG/device_config.orig" ] && echo "devcfg=1" || echo "devcfg=0"
+  [ -f "$ORIG/schedutil.orig" ] && echo "schedutil=1" || echo "schedutil=0"
   [ -f "$ORIG/sysctl.orig" ] && echo "sysctl=1" || echo "sysctl=0"
   [ -f "$ORIG/scheduler.orig" ] && echo "sched=1" || echo "sched=0"
+  [ -f "$ORIG/io.orig" ] && echo "io=1" || echo "io=0"
+  [ -f "$ORIG/gpu.orig" ] && echo "gpu=1" || echo "gpu=0"
   [ -f "$ORIG/tcp.orig" ] && echo "tcp=1" || echo "tcp=0"
   echo "OK auto status"
 }

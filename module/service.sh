@@ -11,6 +11,7 @@ done
 # Give the settings provider and package manager time to start.
 sleep 20
 
-# Automatic system optimization runs first, with no switches.
+# Automatic system optimization and debloat run first, with no switches.
 "$MODDIR/bin/optimize.sh" apply
+"$MODDIR/bin/debloat.sh" apply
 "$MODDIR/bin/tweaks.sh" apply-all

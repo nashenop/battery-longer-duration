@@ -28,6 +28,17 @@
     );
   }
 
+  // Run the automatic debloat (bin/debloat.sh) from the same module folder.
+  function debloatCmd(args) {
+    return (
+      "PATH=/system/bin:/system/xbin:/vendor/bin:/sbin:$PATH; " +
+      `M=/data/adb/modules/${MODULE_ID}; ` +
+      `[ -f "$M/bin/debloat.sh" ] || M=/data/adb/modules_update/${MODULE_ID}; ` +
+      `[ -f "$M/bin/debloat.sh" ] || { echo "ERR bin/debloat.sh is not in /data/adb/modules/${MODULE_ID}"; exit 1; }; ` +
+      `/system/bin/sh "$M/bin/debloat.sh" ${args} 2>&1`
+    );
+  }
+
   // Automatic system optimization. Always on; these rows have no switch.
   // Each key matches one line of "optimize.sh status".
   const AUTO_META = [
@@ -37,15 +48,40 @@
     { key: "adaptive", title: "Adaptive battery on", sub: "Android limits battery for apps you do not use." },
     { key: "data", title: "Mobile data off with Wi-Fi", sub: "The mobile radio stays off while Wi-Fi is connected. Mobile data returns when Wi-Fi is off." },
     { key: "wifi", title: "Wi-Fi power save", sub: "The Wi-Fi modem sleeps between packets." },
+    { key: "scan", title: "Background scanning off", sub: "Wi-Fi and Bluetooth do not scan for nearby networks or devices while idle." },
     { key: "doze", title: "Short Doze timers", sub: "The phone enters deep sleep about 1 minute after the screen is off. Alarms can arrive a bit later." },
-    { key: "sysctl", title: "Kernel and disk tuning", sub: "Storage writes run in batches and kernel logs stay quiet, so the CPU and storage wake less." },
+    { key: "devcfg", title: "Smaller cached app pool", sub: "Keeps up to 24 empty app processes in RAM instead of 32, so more RAM stays free." },
+    { key: "schedutil", title: "Smart CPU ramping", sub: "The CPU scales up fast on touch and drops frequency more slowly, so it makes fewer needless jumps." },
+    { key: "sysctl", title: "Memory and disk tuning", sub: "Batches storage writes, swaps idle app memory to zram instead of dropping it, wakes the memory cleaner earlier, turns off background compaction and keeps kernel logs quiet." },
     { key: "sched", title: "Light storage scheduler", sub: "Uses deadline or mq-deadline for the internal storage." },
+    { key: "io", title: "Storage queue tuning", sub: "512 KB read-ahead, no I/O statistics, fewer queued requests. Apps load faster and the CPU works less." },
+    { key: "gpu", title: "GPU idle save", sub: "The Adreno GPU sleeps a bit sooner and uses the Adreno idler when the kernel has it." },
     { key: "tcp", title: "Efficient network control", sub: "Uses BBR or westwood when the kernel has it." },
+  ];
+
+  // Packages that bin/debloat.sh removes or disables. Keep in sync with the script.
+  const DEBLOAT_META = [
+    { pkg: "com.aura.oobe.samsung", title: "Aura carrier app installer", sub: "Silently installs recommended carrier apps." },
+    { pkg: "com.aura.oobe.samsung.gl", title: "Aura GL installer", sub: "Second Aura installer used on some Latin America firmware." },
+    { pkg: "android.autoinstalls.config.samsung", title: "Auto-install setup", sub: "Installs a set of preloaded apps at setup." },
+    { pkg: "com.samsung.android.app.spage", title: "Samsung Free", sub: "News and promotions panel on the home screen." },
+    { pkg: "com.samsung.android.bixby.agent", title: "Bixby Voice", sub: "Voice assistant." },
+    { pkg: "com.samsung.android.bixby.wakeup", title: "Hi Bixby wake word", sub: "Listens for the wake word in the background." },
+    { pkg: "com.samsung.android.bixby.service", title: "Bixby service", sub: "Background part of Bixby." },
+    { pkg: "com.samsung.android.app.tips", title: "Samsung Tips", sub: "Tips and suggestion cards." },
+    { pkg: "com.samsung.android.voc", title: "Samsung Members", sub: "Support community and surveys." },
+    { pkg: "com.mygalaxy", title: "My Galaxy", sub: "Samsung promotions app." },
+    { pkg: "com.samsung.android.knox.analytics.uploader", title: "Knox analytics", sub: "Sends usage analytics." },
+    { pkg: "com.samsung.ecomm.global", title: "Samsung Shop", sub: "Samsung online store." },
+    { pkg: "com.microsoft.skydrive", title: "OneDrive", sub: "Preloaded Microsoft cloud app. The Play Store copy still works." },
+    { pkg: "com.samsung.android.app.watchmanagerstub", title: "Galaxy Wearable stub", sub: "Shortcut that installs the watch app when you open it." },
+    { pkg: "com.sec.android.app.chromecustomizations", title: "Carrier Chrome bookmarks", sub: "Adds carrier bookmarks to Chrome." },
+    { pkg: "com.samsung.android.dqagent", title: "Samsung error reports (DQA)", sub: "Background service that collects logs. Disabled, not removed." },
   ];
 
   // ---------- estimate model ----------
   const BASE_MINUTES = 750; // 12h 30m with no extra savings
-  const AUTO_MINUTES = 90; // rough gain from the automatic optimizer
+  const AUTO_MINUTES = 150; // rough gain from the automatic optimizer and debloat
   const FULL_RING = 2 * Math.PI * 86;
 
   // icon paths are 24x24 SVG paths
@@ -312,6 +348,15 @@
       icon: ICON.wifi,
     },
     {
+      id: "lmk",
+      title: "Smarter RAM cleaner (lmkd)",
+      subtitle: "Tunes Android's Low Memory Killer daemon (lmkd): it frees the heaviest app first and reacts a bit sooner when RAM is full. Saves RAM and keeps the phone smooth under pressure. Uses resetprop and tells lmkd to reload. The switch off puts your old values back.",
+      minutes: 35,
+      on: false,
+      cmd: "resetprop ro.lmk.kill_heaviest_task true; resetprop ro.lmk.psi_partial_stall_ms 120; setprop lmkd.reinit 1",
+      icon: ICON.chip,
+    },
+    {
       id: "nospeed",
       title: "Turn off enhanced processing",
       subtitle: "Sets enhanced_processing and sem_enhanced_cpu_responsiveness to 0. Stops Samsung extra CPU boost, like the Light profile in newer One UI. The phone may feel a bit slower in heavy apps. The switch off restores your old values.",
@@ -386,6 +431,24 @@
       on: false,
       cmd: "sm fstrim",
       icon: ICON.disk,
+    },
+    {
+      id: "netbuff",
+      title: "Bigger network buffers",
+      subtitle: "Raises the TCP read and write buffers (tcp_rmem, tcp_wmem, rmem_max, wmem_max). Downloads and video can be faster on high-latency mobile data. Uses a little more RAM per active connection. The switch off restores the old buffers.",
+      minutes: 0,
+      on: false,
+      cmd: "echo \"4096 131072 6291456\" > /proc/sys/net/ipv4/tcp_rmem; echo 6291456 > /proc/sys/net/core/rmem_max",
+      icon: ICON.wifi,
+    },
+    {
+      id: "cachetrim",
+      title: "Free app caches",
+      subtitle: "One-shot: runs pm trim-caches to free app cache files now. Frees storage, not RAM. Apps rebuild their cache when needed.",
+      minutes: 0,
+      on: false,
+      cmd: "pm trim-caches 999999999999",
+      icon: ICON.trash,
     },
   ];
 
@@ -510,6 +573,11 @@
   const autoBtn = $("autoBtn");
   const autoStateEl = $("autoState");
   const autoState = {};
+  const debloatListEl = $("debloatList");
+  const debloatBtn = $("debloatBtn");
+  const debloatRestoreBtn = $("debloatRestoreBtn");
+  const debloatStateEl = $("debloatState");
+  const debloatState = {};
 
   let bridge = false;
   let toastTimer = null;
@@ -888,6 +956,73 @@
     }
   });
 
+  // Debloat card: show which packages were removed and let the user apply
+  // or restore them.
+  function buildDebloat() {
+    debloatListEl.innerHTML = "";
+    DEBLOAT_META.forEach((item) => {
+      const li = document.createElement("li");
+      const on = !!debloatState[item.pkg];
+      li.className = "auto-item" + (on ? " on" : "");
+      const check = document.createElement("span");
+      check.className = "auto-check";
+      check.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="${CHECK_PATH}"/></svg>`;
+      const text = document.createElement("span");
+      text.className = "opt-text";
+      text.innerHTML = `<span class="opt-title">${item.title}</span><span class="opt-sub">${item.sub}</span>`;
+      li.append(check, text);
+      debloatListEl.appendChild(li);
+    });
+    const active = DEBLOAT_META.filter((item) => debloatState[item.pkg]).length;
+    debloatStateEl.textContent = `${active} of ${DEBLOAT_META.length} done`;
+  }
+
+  async function loadDebloat() {
+    if (!bridge) {
+      buildDebloat();
+      debloatStateEl.textContent = "Needs root";
+      return;
+    }
+    const r = await run(debloatCmd("status"));
+    if (!r.ok) {
+      buildDebloat();
+      debloatStateEl.textContent = errorText(r);
+      return;
+    }
+    DEBLOAT_META.forEach((item) => {
+      debloatState[item.pkg] = false;
+    });
+    r.out.split(/\r?\n/).forEach((line) => {
+      const m = line.trim().match(/^([A-Za-z0-9_.]+)=([01])$/);
+      if (m && m[1] in debloatState) debloatState[m[1]] = m[2] === "1";
+    });
+    buildDebloat();
+  }
+
+  async function debloatAction(args, okMsg) {
+    if (!bridge) {
+      ping(bridgeErr || ("No root bridge. " + HINT));
+      return;
+    }
+    debloatBtn.disabled = true;
+    debloatRestoreBtn.disabled = true;
+    try {
+      const r = await run(debloatCmd(args));
+      if (!r.ok) {
+        ping(errorText(r));
+        return;
+      }
+      await loadDebloat();
+      ping(okMsg);
+    } finally {
+      debloatBtn.disabled = false;
+      debloatRestoreBtn.disabled = false;
+    }
+  }
+
+  debloatBtn.addEventListener("click", () => debloatAction("apply", "Debloat applied"));
+  debloatRestoreBtn.addEventListener("click", () => debloatAction("revert", "Apps restored"));
+
   function rebuild() {
     buildList(SETTINGS, optionsEl, "set");
     buildList(ROOT, rootEl, "root");
@@ -1054,6 +1189,7 @@
     syncChips();
     render(false);
     loadAuto();
+    loadDebloat();
     tick();
     setInterval(tick, 30000);
   }
