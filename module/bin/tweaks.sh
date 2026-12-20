@@ -94,7 +94,10 @@ ff_tags_for() {
       echo "SEC_FLOATING_FEATURE_LAUNCHER_CONFIG_ANIMATION_TYPE=HighEnd SEC_FLOATING_FEATURE_FRAMEWORK_SUPPORT_SMOOTH_SCROLL=TRUE SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_3D_SURFACE_TRANSITION_FLAG=TRUE"
       ;;
     ffbattery)
-      echo "SEC_FLOATING_FEATURE_COMMON_SUPPORT_ULTRA_POWER_SAVING=TRUE SEC_FLOATING_FEATURE_COMMON_SUPPORT_SAMSUNG_MARKETING_INFO=FALSE SEC_FLOATING_FEATURE_COMMON_SUPPORT_SMART_SWITCH=FALSE SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR=FALSE SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_CAPTURED_BLUR=FALSE"
+      # Do not turn off screen blur here. On One UI 7 the blur flags are the
+      # system transparency. Old module versions wrote FALSE; ff_patch_one
+      # puts those two flags back to TRUE so transparency works again.
+      echo "SEC_FLOATING_FEATURE_COMMON_SUPPORT_ULTRA_POWER_SAVING=TRUE SEC_FLOATING_FEATURE_COMMON_SUPPORT_SAMSUNG_MARKETING_INFO=FALSE SEC_FLOATING_FEATURE_COMMON_SUPPORT_SMART_SWITCH=FALSE"
       ;;
   esac
 }
@@ -116,6 +119,13 @@ ff_patch_one() {
       sed "s#<$ftag>[^<]*</$ftag>#<$ftag>$fval</$ftag>#g" "$ftmp" > "$ftmp2" 2>/dev/null && mv "$ftmp2" "$ftmp"
     else
       echo "    <$ftag>$fval</$ftag>" >> "$ftmp"
+    fi
+  done
+  # Repair blur flags that old versions turned off. On One UI 7 these flags
+  # control the transparency of panels, menus and dialogs.
+  for ftag in SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_CAPTURED_BLUR; do
+    if grep -q "<$ftag>FALSE</$ftag>" "$ftmp" 2>/dev/null; then
+      sed "s#<$ftag>FALSE</$ftag>#<$ftag>TRUE</$ftag>#g" "$ftmp" > "$ftmp2" 2>/dev/null && mv "$ftmp2" "$ftmp"
     fi
   done
   echo '</SecFloatingFeatureSet>' >> "$ftmp"

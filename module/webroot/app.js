@@ -486,7 +486,7 @@
     {
       id: "ffbattery",
       title: "Battery and clean flags",
-      subtitle: "Floating feature flags: turns on the Ultra power saving option, turns off Samsung marketing info, Smart Switch support and screen blur. Needs root and a reboot.",
+      subtitle: "Floating feature flags: turns on the Ultra power saving option and turns off Samsung marketing info and Smart Switch support. It keeps screen blur and transparency on. Needs root and a reboot.",
       minutes: 40,
       on: false,
       cmd: "floating_feature.xml: SEC_FLOATING_FEATURE_COMMON_SUPPORT_ULTRA_POWER_SAVING = TRUE; ...",
