@@ -25,23 +25,23 @@ jobs:
         run: |
           set -e
           sha256sum -c <<'EOF'
-          3ba9165d25de8e5a0ecba5e713e63eba8bf482a049076b3545960d4ba9a17d80  part-00
-          fdfb73915880ad300aa378501069c061efa6b5daaae85a76a95cb0f1b3098742  part-01
-          a7d61869ec98069d0860d0aed70379565f629ea94fc39bc4b326f53cefcf30ad  part-02
-          3792e5eefc02c2cc2771471caeb576e62858cce81bd7cf62da10c50763a01eba  part-03
-          8b0817ebd0d723c43c9fa9041ee23e22baf295598d31dac62ed88e1c0a52f0d8  part-04
-          4063a9b87ee9d614574df08e1fdc99a71040a4f8a61e90bde3498296f0dba23c  part-05
-          c1b45844dd8bce606d560746f83e33727039b8c6aba25e8878528987ced87492  part-06
-          e485391c3c90b4052bfa1c0acddb3c2ca38eddfa6d5e47a43456afebefd9375d  part-07
-          dbf4a7971f02724b79657b235d143b0c232b82e9c5e8002802e81f44f8207665  part-08
-          e5fed76bb261c605d72643a3d4b86b77bad6c3a6af71057d572042946f9dfd5a  part-09
-          969f37be0d305fb64a4b298f0c916eae02011c320281c1e9e5d701ce6fbe4b7d  part-10
-          ccbe6f32f12257d753b57a5a7c52e8789e961547dd0a82ef07a6805f957fe837  part-11
-          48ab08cf8cdd9a343d3ed584512101e950db28b139059d383fc145cb3608387a  part-12
-          a3d851a2c96a501ab68cfcf6944186d64094a20642713f2241fb1b5f0b2508d2  part-13
-          f33f29f67be54efe6f754eb55da4c31ef807b0ad83dcb0558ef099e01a9d740d  part-14
-          52d60fde7edf7b5ccbd1ec7c0949a9c0fe70195fb65255163fc134a94d4c843c  part-15
-          2b49c30078eaaefdb904ffaf905689b1a4a29a1bcd3f2a638826687e90d7ff3e  part-16
+          3ba9165d25de8e5a0ecba5e713e63eba8bf482a049076b3545960d4ba9a17d80  .release/part-00
+          fdfb73915880ad300aa378501069c061efa6b5daaae85a76a95cb0f1b3098742  .release/part-01
+          a7d61869ec98069d0860d0aed70379565f629ea94fc39bc4b326f53cefcf30ad  .release/part-02
+          3792e5eefc02c2cc2771471caeb576e62858cce81bd7cf62da10c50763a01eba  .release/part-03
+          8b0817ebd0d723c43c9fa9041ee23e22baf295598d31dac62ed88e1c0a52f0d8  .release/part-04
+          4063a9b87ee9d614574df08e1fdc99a71040a4f8a61e90bde3498296f0dba23c  .release/part-05
+          c1b45844dd8bce606d560746f83e33727039b8c6aba25e8878528987ced87492  .release/part-06
+          e485391c3c90b4052bfa1c0acddb3c2ca38eddfa6d5e47a43456afebefd9375d  .release/part-07
+          dbf4a7971f02724b79657b235d143b0c232b82e9c5e8002802e81f44f8207665  .release/part-08
+          e5fed76bb261c605d72643a3d4b86b77bad6c3a6af71057d572042946f9dfd5a  .release/part-09
+          969f37be0d305fb64a4b298f0c916eae02011c320281c1e9e5d701ce6fbe4b7d  .release/part-10
+          ccbe6f32f12257d753b57a5a7c52e8789e961547dd0a82ef07a6805f957fe837  .release/part-11
+          48ab08cf8cdd9a343d3ed584512101e950db28b139059d383fc145cb3608387a  .release/part-12
+          a3d851a2c96a501ab68cfcf6944186d64094a20642713f2241fb1b5f0b2508d2  .release/part-13
+          f33f29f67be54efe6f754eb55da4c31ef807b0ad83dcb0558ef099e01a9d740d  .release/part-14
+          52d60fde7edf7b5ccbd1ec7c0949a9c0fe70195fb65255163fc134a94d4c843c  .release/part-15
+          2b49c30078eaaefdb904ffaf905689b1a4a29a1bcd3f2a638826687e90d7ff3e  .release/part-16
           EOF
 
       - name: Rebuild the zip from parts
