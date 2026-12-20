@@ -25,39 +25,42 @@ jobs:
         run: |
           set -e
           sha256sum -c <<'EOF'
-          f0f74d7f70d94324be118c462f8597320b617e2ad73b30568ea012b24fe7675e  .release/part-00
-          c2d00ad59cd951c71667503e143dfc7fff0514dd07f52769deabf6ae9c4e460d  .release/part-01
-          bb56e8b9b4505cee381e342db2e2765da968a4ebbdfb89eea8a367c28072ab4e  .release/part-02
-          11ac09769b8a697f56cdb3802daa81311fec374b7c245a9d9ad2e49aec5a5636  .release/part-03
-          429c8cec0bc2c0cd290bae1fc996dec80b970eb9ec2250a015ad49ade605f86e  .release/part-04
-          0febd2cb801789b85d9995e83037f5628365a438b46d6a6f2a8e3b56c376fb5d  .release/part-05
-          fa590b4e2dd44a4e96525911fb86a6bd851de2db8744148d9df2f1e4730f4d28  .release/part-06
-          dc1eb716636518b63fca1426ce3c8f927dc949bb52bef8853613a3002af9ed41  .release/part-07
-          e9bc32885317def9b6b255b41991ab106add4355d1c9d52a29c22e73ca1e28f6  .release/part-08
-          d36964e4889018b0c8e92a178bb82e077cc8d76844d7fb9798c2fa522353507f  .release/part-09
-          dff91c3a112953ce8e72684378650c419bab941159f9cf6ad6dfdaf620042e8f  .release/part-10
-          0ce06adc90b3bb24b77cb63ad5766fab9741a5b00cf14de753cb9487d8b9d6dc  .release/part-11
-          8aeb48f89f0d51c7409c17b7d4e2fec38cd8dfa9f280890e8198f51b1280b6dd  .release/part-12
-          64edc24f60d21b9b511ab8e1e3c1adb2c7b2cf2ba880ec27f33ae25cb7a5d9c9  .release/part-13
-          dc4d078ca1696f2a5608ff657eaeeecf947142b7dbad0423df7a49e54ffe12e7  .release/part-14
+          3ba9165d25de8e5a0ecba5e713e63eba8bf482a049076b3545960d4ba9a17d80  part-00
+          fdfb73915880ad300aa378501069c061efa6b5daaae85a76a95cb0f1b3098742  part-01
+          a7d61869ec98069d0860d0aed70379565f629ea94fc39bc4b326f53cefcf30ad  part-02
+          3792e5eefc02c2cc2771471caeb576e62858cce81bd7cf62da10c50763a01eba  part-03
+          8b0817ebd0d723c43c9fa9041ee23e22baf295598d31dac62ed88e1c0a52f0d8  part-04
+          4063a9b87ee9d614574df08e1fdc99a71040a4f8a61e90bde3498296f0dba23c  part-05
+          c1b45844dd8bce606d560746f83e33727039b8c6aba25e8878528987ced87492  part-06
+          e485391c3c90b4052bfa1c0acddb3c2ca38eddfa6d5e47a43456afebefd9375d  part-07
+          dbf4a7971f02724b79657b235d143b0c232b82e9c5e8002802e81f44f8207665  part-08
+          e5fed76bb261c605d72643a3d4b86b77bad6c3a6af71057d572042946f9dfd5a  part-09
+          969f37be0d305fb64a4b298f0c916eae02011c320281c1e9e5d701ce6fbe4b7d  part-10
+          ccbe6f32f12257d753b57a5a7c52e8789e961547dd0a82ef07a6805f957fe837  part-11
+          48ab08cf8cdd9a343d3ed584512101e950db28b139059d383fc145cb3608387a  part-12
+          a3d851a2c96a501ab68cfcf6944186d64094a20642713f2241fb1b5f0b2508d2  part-13
+          f33f29f67be54efe6f754eb55da4c31ef807b0ad83dcb0558ef099e01a9d740d  part-14
+          52d60fde7edf7b5ccbd1ec7c0949a9c0fe70195fb65255163fc134a94d4c843c  part-15
+          2b49c30078eaaefdb904ffaf905689b1a4a29a1bcd3f2a638826687e90d7ff3e  part-16
           EOF
 
       - name: Rebuild the zip from parts
         run: |
           set -e
           mkdir -p dist
-          cat .release/part-* | tr -d '\n\r ' | base64 -d > dist/battery_longer_duration-v1.2.0.zip
-          echo "f5999610d501e92b20a8da2e1a976413d40e7d81d64917954f7f0fe4e6c78332  dist/battery_longer_duration-v1.2.0.zip" | sha256sum -c -
-          rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip dist/battery_longer_duration-v1.0.2.zip dist/battery_longer_duration-v1.0.3.zip dist/battery_longer_duration-v1.0.4.zip dist/battery_longer_duration-v1.0.5.zip dist/battery_longer_duration-v1.0.6.zip dist/battery_longer_duration-v1.0.7.zip dist/battery_longer_duration-v1.0.8.zip dist/battery_longer_duration-v1.0.9.zip dist/battery_longer_duration-v1.1.0.zip
-          unzip -o -q dist/battery_longer_duration-v1.2.0.zip -d module
+          cat .release/part-* | tr -d '\n\r ' | base64 -d > dist/battery_longer_duration-v1.3.0.zip
+          echo "4aaa5b53074ec42472fe30574df2b56047784f0370209a46ddd71b3bf5d7f92c  dist/battery_longer_duration-v1.3.0.zip" | sha256sum -c -
+          rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip dist/battery_longer_duration-v1.0.2.zip dist/battery_longer_duration-v1.0.3.zip dist/battery_longer_duration-v1.0.4.zip dist/battery_longer_duration-v1.0.5.zip dist/battery_longer_duration-v1.0.6.zip dist/battery_longer_duration-v1.0.7.zip dist/battery_longer_duration-v1.0.8.zip dist/battery_longer_duration-v1.0.9.zip dist/battery_longer_duration-v1.1.0.zip dist/battery_longer_duration-v1.2.0.zip
+          rm -rf module
+          unzip -o -q dist/battery_longer_duration-v1.3.0.zip -d module
           ls -l dist
 
-      - name: Publish release v1.2.0
+      - name: Publish release v1.3.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0
-          name: Battery Longer Duration v1.2.0
-          files: dist/battery_longer_duration-v1.2.0.zip
+          tag_name: v1.3.0
+          name: Battery Longer Duration v1.3.0
+          files: dist/battery_longer_duration-v1.3.0.zip
           overwrite_files: true
 
       - name: Commit the zip, sources and remove the parts
@@ -67,5 +70,5 @@ jobs:
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add dist module
           git rm -r -q .release
-          git commit -m "Publish battery_longer_duration-v1.2.0.zip and full module sources"
+          git commit -m "Publish battery_longer_duration-v1.3.0.zip and full module sources"
           git push
