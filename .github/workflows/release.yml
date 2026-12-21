@@ -26,14 +26,14 @@ jobs:
           set -e
           cat .release/p* | tr -d '\n\r ' | base64 -d > /tmp/change.patch.gz
           gunzip -c /tmp/change.patch.gz > /tmp/change.patch
-          echo "21b1bfe68e4724e79928c9fc020c8a09d48234c1d62ec8ce5a557f8d8a1288bb  /tmp/change.patch" | sha256sum -c -
+          echo "0cfbdded07b34fd1e6b6358e734df7dff67a777ba1eb339db5b4550daa4dea89  /tmp/change.patch" | sha256sum -c -
           git apply /tmp/change.patch
 
       - name: Build the zip
         run: |
           set -e
           mkdir -p dist
-          python3 - dist/battery_longer_duration-v1.3.3.zip <<'PY'
+          python3 - dist/battery_longer_duration-v1.3.4.zip <<'PY'
           import os, sys, zipfile
           out = sys.argv[1]
           root = "module"
@@ -49,16 +49,16 @@ jobs:
                           z.writestr(info, f.read())
           print("built", out)
           PY
-          rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip dist/battery_longer_duration-v1.0.2.zip dist/battery_longer_duration-v1.0.3.zip dist/battery_longer_duration-v1.0.4.zip dist/battery_longer_duration-v1.0.5.zip dist/battery_longer_duration-v1.0.6.zip dist/battery_longer_duration-v1.0.7.zip dist/battery_longer_duration-v1.0.8.zip dist/battery_longer_duration-v1.0.9.zip dist/battery_longer_duration-v1.1.0.zip dist/battery_longer_duration-v1.2.0.zip dist/battery_longer_duration-v1.3.0.zip dist/battery_longer_duration-v1.3.1.zip dist/battery_longer_duration-v1.3.2.zip
+          rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip dist/battery_longer_duration-v1.0.2.zip dist/battery_longer_duration-v1.0.3.zip dist/battery_longer_duration-v1.0.4.zip dist/battery_longer_duration-v1.0.5.zip dist/battery_longer_duration-v1.0.6.zip dist/battery_longer_duration-v1.0.7.zip dist/battery_longer_duration-v1.0.8.zip dist/battery_longer_duration-v1.0.9.zip dist/battery_longer_duration-v1.1.0.zip dist/battery_longer_duration-v1.2.0.zip dist/battery_longer_duration-v1.3.0.zip dist/battery_longer_duration-v1.3.1.zip dist/battery_longer_duration-v1.3.2.zip dist/battery_longer_duration-v1.3.3.zip
           ls -l dist
-          unzip -l dist/battery_longer_duration-v1.3.3.zip
+          unzip -l dist/battery_longer_duration-v1.3.4.zip
 
-      - name: Publish release v1.3.3
+      - name: Publish release v1.3.4
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.3
-          name: Battery Longer Duration v1.3.3
-          files: dist/battery_longer_duration-v1.3.3.zip
+          tag_name: v1.3.4
+          name: Battery Longer Duration v1.3.4
+          files: dist/battery_longer_duration-v1.3.4.zip
           overwrite_files: true
 
       - name: Commit the zip and sources, remove the parts
@@ -68,5 +68,5 @@ jobs:
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add dist module README.md
           git rm -r -q .release
-          git commit -m "Publish battery_longer_duration-v1.3.3.zip and full module sources"
+          git commit -m "Publish battery_longer_duration-v1.3.4.zip and full module sources"
           git push
