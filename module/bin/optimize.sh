@@ -308,6 +308,18 @@ status_auto() {
   if [ "$v" = 0 ] && [ "$a" = 0 ] && [ "$b" = 0 ]; then echo "wifiscan=1"; else echo "wifiscan=0"; fi
   [ -f "$ORIG/schedutil.orig" ] && echo "schedutil=1" || echo "schedutil=0"
   [ -f "$ORIG/io.orig" ] && echo "io=1" || echo "io=0"
+  # Weekly maintenance: 1 when it ran in the last 8 days.
+  stamp="$DATA/maintain.stamp"
+  m=0
+  now=$(date +%s 2>/dev/null)
+  last=""
+  [ -f "$stamp" ] && last=$(cat "$stamp" 2>/dev/null)
+  case "$now" in ''|*[!0-9]*) now="" ;; esac
+  case "$last" in ''|*[!0-9]*) last="" ;; esac
+  if [ -n "$now" ] && [ -n "$last" ] && [ $((now - last)) -ge 0 ] && [ $((now - last)) -lt 691200 ]; then
+    m=1
+  fi
+  echo "maint=$m"
   echo "OK auto status"
 }
 

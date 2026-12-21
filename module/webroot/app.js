@@ -46,6 +46,7 @@
     { key: "wifiscan", title: "Wi-Fi and nearby scan off", sub: "Turns off the Wi-Fi wake-up scan and nearby device scanning, so the radios sleep more. Wi-Fi speed and notifications stay normal." },
     { key: "schedutil", title: "Fast CPU ramping", sub: "The CPU scales up fast on touch and steps down 2 ms after the work ends. No lag and fewer needless frequency jumps." },
     { key: "io", title: "Storage queue tuning", sub: "256 KB read-ahead, no I/O statistics or random entropy. The stock scheduler and queue depth stay, so the storage stays fast." },
+    { key: "maint", title: "Weekly light maintenance", sub: "Once a week in the background: compiles apps with their usage profiles, frees app caches and trims the storage. Apps start faster and the storage stays fast. Runs 5 minutes after boot when due." },
   ];
 
   // Packages that bin/debloat.sh removes or disables. Keep in sync with the script.
@@ -57,6 +58,8 @@
     { pkg: "com.samsung.android.bixby.agent", title: "Bixby Voice", sub: "Voice assistant." },
     { pkg: "com.samsung.android.bixby.wakeup", title: "Hi Bixby wake word", sub: "Listens for the wake word in the background." },
     { pkg: "com.samsung.android.bixby.service", title: "Bixby service", sub: "Background part of Bixby." },
+    { pkg: "com.samsung.android.bixbyvision.framework", title: "Bixby Vision framework", sub: "Background part of Bixby Vision." },
+    { pkg: "com.samsung.android.visionintelligence", title: "Bixby Vision", sub: "Camera object and text recognition." },
     { pkg: "com.samsung.android.app.tips", title: "Samsung Tips", sub: "Tips and suggestion cards." },
     { pkg: "com.samsung.android.voc", title: "Samsung Members", sub: "Support community and surveys." },
     { pkg: "com.mygalaxy", title: "My Galaxy", sub: "Samsung promotions app." },
@@ -65,6 +68,20 @@
     { pkg: "com.microsoft.skydrive", title: "OneDrive", sub: "Preloaded Microsoft cloud app. The Play Store copy still works." },
     { pkg: "com.samsung.android.app.watchmanagerstub", title: "Galaxy Wearable stub", sub: "Shortcut that installs the watch app when you open it." },
     { pkg: "com.sec.android.app.chromecustomizations", title: "Carrier Chrome bookmarks", sub: "Adds carrier bookmarks to Chrome." },
+    { pkg: "com.samsung.android.arzone", title: "AR Zone", sub: "Augmented reality stickers and emoji hub." },
+    { pkg: "com.samsung.android.aremoji", title: "AR Emoji", sub: "Augmented reality emoji." },
+    { pkg: "com.samsung.android.aremojieditor", title: "AR Emoji editor", sub: "Editor part of AR Emoji." },
+    { pkg: "com.samsung.android.stickercenter", title: "AR stickers", sub: "Sticker collection for AR." },
+    { pkg: "com.samsung.android.oneconnect", title: "SmartThings", sub: "Smart home hub and its background service." },
+    { pkg: "com.samsung.android.game.gamehome", title: "Game Launcher", sub: "Samsung game home panel." },
+    { pkg: "com.samsung.android.game.gametools", title: "Game Booster", sub: "In-game sidebar and tools." },
+    { pkg: "com.samsung.android.game.gos", title: "Game Optimizing Service", sub: "Background service that changes game performance. Removing it lets games use the full CPU." },
+    { pkg: "com.samsung.android.rubin.app", title: "Customization Service", sub: "Collects usage data to suggest content." },
+    { pkg: "com.samsung.android.beaconmanager", title: "Beacon manager", sub: "Scans for Bluetooth beacons in the background." },
+    { pkg: "com.google.android.feedback", title: "Google feedback", sub: "Sends Google app error reports." },
+    { pkg: "com.google.android.onetimeinitializer", title: "Google one-time setup", sub: "First-boot setup helper that is no longer needed." },
+    { pkg: "com.google.android.partnersetup", title: "Google partner setup", sub: "Sets up preloaded Google apps. Runs in the background." },
+    { pkg: "com.google.android.videos", title: "Google TV / Play Movies", sub: "Preloaded video store app." },
     { pkg: "com.samsung.android.dqagent", title: "Samsung error reports (DQA)", sub: "Background service that collects logs. Disabled, not removed." },
   ];
 

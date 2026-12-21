@@ -16,7 +16,7 @@ DONE="$DATA/debloat.done"
 LOG="$DATA/tweaks.log"
 
 # Remove for user 0 (the APK stays in the read-only system image).
-REMOVE="com.aura.oobe.samsung com.aura.oobe.samsung.gl android.autoinstalls.config.samsung com.samsung.android.app.spage com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.bixby.service com.samsung.android.app.tips com.samsung.android.voc com.mygalaxy com.samsung.android.knox.analytics.uploader com.samsung.ecomm.global com.microsoft.skydrive com.samsung.android.app.watchmanagerstub com.sec.android.app.chromecustomizations"
+REMOVE="com.aura.oobe.samsung com.aura.oobe.samsung.gl android.autoinstalls.config.samsung com.samsung.android.app.spage com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.bixby.service com.samsung.android.bixbyvision.framework com.samsung.android.visionintelligence com.samsung.android.app.tips com.samsung.android.voc com.mygalaxy com.samsung.android.knox.analytics.uploader com.samsung.ecomm.global com.microsoft.skydrive com.samsung.android.app.watchmanagerstub com.sec.android.app.chromecustomizations com.samsung.android.arzone com.samsung.android.aremoji com.samsung.android.aremojieditor com.samsung.android.stickercenter com.samsung.android.oneconnect com.samsung.android.game.gamehome com.samsung.android.game.gametools com.samsung.android.game.gos com.samsung.android.rubin.app com.samsung.android.beaconmanager com.google.android.feedback com.google.android.onetimeinitializer com.google.android.partnersetup com.google.android.videos"
 # Disable for user 0 (kept installed, so carrier/system links stay intact).
 DISABLE="com.samsung.android.dqagent"
 
