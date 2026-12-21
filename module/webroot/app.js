@@ -49,6 +49,8 @@
     { key: "data", title: "Mobile data off with Wi-Fi", sub: "The mobile radio stays off while Wi-Fi is connected. Mobile data returns when Wi-Fi is off." },
     { key: "wifi", title: "Wi-Fi power save", sub: "The Wi-Fi modem sleeps between packets." },
     { key: "scan", title: "Background scanning off", sub: "Wi-Fi and Bluetooth do not scan for nearby networks or devices while idle." },
+    { key: "wifiscan", title: "Wi-Fi and nearby scan off", sub: "Turns off the Wi-Fi wake-up scan and nearby device scanning, so the radios sleep more." },
+    { key: "speedboost", title: "Samsung CPU boost off", sub: "Turns off enhanced processing and the extra CPU boost. The CPU still reaches full speed when needed." },
     { key: "doze", title: "Short Doze timers", sub: "The phone enters deep sleep about 1 minute after the screen is off. Alarms can arrive a bit later." },
     { key: "devcfg", title: "Smaller cached app pool", sub: "Keeps up to 24 empty app processes in RAM instead of 32, so more RAM stays free." },
     { key: "schedutil", title: "Smart CPU ramping", sub: "The CPU scales up fast on touch and drops frequency more slowly, so it makes fewer needless jumps." },
@@ -101,7 +103,6 @@
     gauge: "M12 4a9 9 0 0 0-9 9c0 3 1.5 5.7 3.8 7.3l1.1-1.7A7 7 0 1 1 19 13c0 1.3-.3 2.5-1 3.5l1.7 1.1A9 9 0 0 0 12 4zm4 5-4.6 5.4a1.8 1.8 0 1 0 1.3 1.3L17 9z",
     doc: "M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8 12h8v2H8v-2zm0 4h8v2H8v-2zm0-8h4v2H8V8z",
     sleep: "M12 3a9 9 0 1 0 9 9c0-.34-.02-.67-.06-1A7 7 0 0 1 13 4.06C12.67 4.02 12.34 4 12 4V3z",
-    cam: "M9 3 7.5 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.5L15 3H9zm3 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
   };
 
   // "set" = normal Android settings, "root" and "sys" = root tweaks.
@@ -452,18 +453,6 @@
     },
   ];
 
-  const CAMERA = [
-    {
-      id: "cam60",
-      title: "1080p 60 fps video",
-      subtitle: "Adds the 1080p 60 fps video mode to the Samsung Camera. Turn it on, then reboot. The switch patches every camera-feature.xml it finds and clears the Camera app data. If the mode still does not show, open Settings → Apps → Camera → Storage → Clear data, then tap Check camera files. Some Samsung builds hide the mode anyway.",
-      minutes: 0,
-      on: false,
-      cmd: "patch camera-feature.xml: BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_1920X1080_60FPS = true + pro_video",
-      icon: ICON.cam,
-    },
-  ];
-
   const FLOATING = [
     {
       id: "ffspeed",
@@ -542,7 +531,7 @@
     },
   ];
 
-  const ALL = [...SETTINGS, ...ROOT, ...SYSTEM, ...PERF, ...CAMERA, ...A23, ...FLOATING];
+  const ALL = [...SETTINGS, ...ROOT, ...SYSTEM, ...PERF, ...A23, ...FLOATING];
   // Pairs that change the same phone setting. Turn one on, the other goes off.
   const MUTEX = { anim: "noanim", noanim: "anim", hz60: "hz90", hz90: "hz60" };
   const state = {};
@@ -552,7 +541,6 @@
   const rootEl = $("rootOptions");
   const sysEl = $("systemOptions");
   const perfEl = $("perfOptions");
-  const camEl = $("camOptions");
   const a23El = $("a23Options");
   const floatingEl = $("floatingOptions");
   const ringEl = $("ringProgress");
@@ -567,8 +555,6 @@
   const toastEl = $("toast");
   const bridgeText = $("bridgeText");
   const bridgeBar = $("bridgeBar");
-  const camDiagBtn = $("camDiagBtn");
-  const camDiagOut = $("camDiagOut");
   const autoListEl = $("autoList");
   const autoBtn = $("autoBtn");
   const autoStateEl = $("autoState");
@@ -789,7 +775,6 @@
       sumMinutes(ROOT) +
       sumMinutes(SYSTEM) +
       sumMinutes(PERF) +
-      sumMinutes(CAMERA) +
       sumMinutes(A23) +
       sumMinutes(FLOATING)
     );
@@ -887,7 +872,6 @@
           rebuild();
         }
         render(true);
-        if (opt.id === "cam60" && !camDiagOut.hidden) runCamDiag();
         ping(want ? `${opt.title} on` : `${opt.title} off`);
       });
 
@@ -1028,7 +1012,6 @@
     buildList(ROOT, rootEl, "root");
     buildList(SYSTEM, sysEl, "sys");
     buildList(PERF, perfEl, "perf");
-    buildList(CAMERA, camEl, "cam");
     buildList(A23, a23El, "a23");
     buildList(FLOATING, floatingEl, "ff");
   }
@@ -1050,7 +1033,6 @@
       sumMinutes(ROOT) +
       sumMinutes(SYSTEM) +
       sumMinutes(PERF) +
-      sumMinutes(CAMERA) +
       sumMinutes(A23) +
       sumMinutes(FLOATING);
 
@@ -1099,31 +1081,6 @@
       ? "Root connected. Switches run commands on this phone."
       : bridgeErr || "No root bridge found. This page cannot change your phone.";
   }
-
-  // Show what the phone has: camera files, overlay files and mount state.
-  async function runCamDiag() {
-    if (!bridge) {
-      ping(bridgeErr || ("No root bridge. " + HINT));
-      return;
-    }
-    camDiagBtn.disabled = true;
-    try {
-      const r = await run(modCmd("camdiag"));
-      camDiagOut.hidden = false;
-      if (!r.ok) {
-        camDiagOut.textContent = errorText(r);
-        return;
-      }
-      camDiagOut.textContent = r.out
-        .split(/\r?\n/)
-        .filter((line) => line.trim() !== "OK camdiag")
-        .join("\n");
-    } finally {
-      camDiagBtn.disabled = false;
-    }
-  }
-
-  camDiagBtn.addEventListener("click", runCamDiag);
 
   function tick() {
     const now = new Date();

@@ -12,6 +12,9 @@ fi
 ui_print "- Installing Battery Longer Duration"
 ui_print "- Automatic system optimization runs at every boot"
 ui_print "- Automatic debloat runs at every boot and is reversible"
+# Clean leftovers from old versions that had the camera tweak.
+rm -rf /data/adb/battery_longer_duration/cam60_stock /data/adb/battery_longer_duration/cam60.paths 2>/dev/null
+[ -f /data/adb/battery_longer_duration/state.conf ] && sed -i '/^cam60=/d' /data/adb/battery_longer_duration/state.conf 2>/dev/null
 ui_print "- Web UI: open it from your root manager (WebUI X, MMRL or KernelSU)"
 
 set_perm_recursive "$MODPATH" 0 0 0755 0644

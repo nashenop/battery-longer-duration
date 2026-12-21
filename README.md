@@ -1,16 +1,18 @@
 # Battery Longer Duration — Magisk module with WebView UI
 
-A Magisk / KernelSU / APatch module that gives One UI 5.1 users a battery screen with real root tweaks and a WebView UI.
+A Magisk / KernelSU / APatch module that gives One UI 5.1 users a battery and RAM screen with real root tweaks and a WebView UI. Made for the Galaxy A23 4G (SM-A235M/F, Snapdragon 680, Adreno 610, 4 GB RAM).
 
 ## What is in the zip
 
 ```
 module.prop            module info (id: battery_longer_duration)
 customize.sh           installer (needs Android 13+)
-service.sh             applies saved tweaks at each boot
-action.sh              Magisk action button: apply saved tweaks and print state
-uninstall.sh           reverts every saved tweak, then removes the state folder
+service.sh             runs the automatic optimizer, debloat and saved tweaks at each boot
+action.sh              action button: run the optimizer, debloat, saved tweaks and print state
+uninstall.sh           reverts the optimizer, debloat and every saved tweak, then removes the state folder
 bin/tweaks.sh          controller: on <id> | off <id> | list | reset | apply-all | revert-all | status
+bin/optimize.sh        automatic system optimizer: apply | revert | status (no switches)
+bin/debloat.sh         automatic debloat: apply | revert | status (no switches)
 webroot/index.html     WebView UI page (plus styles.css and app.js)
 ```
 
@@ -18,7 +20,7 @@ State is kept in `/data/adb/battery_longer_duration/state.conf`. Logs go to `twe
 
 ## Install
 
-1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.0.0.zip`.
+1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.2.zip`.
 2. Flash the zip in the Magisk app (or KernelSU / APatch) and reboot.
 3. Open the Web UI from your root manager. Magisk itself has no WebView, so use one of these:
    - the WebUI X or MMRL app (they open `webroot/` of any installed module),
@@ -26,26 +28,83 @@ State is kept in `/data/adb/battery_longer_duration/state.conf`. Logs go to `twe
 
 The UI talks to root through `window.ksu.exec()`, which those managers inject. Without it, the page still opens in a normal browser in preview mode: switches only change the estimate and no command runs.
 
+## Automatic system optimization (v1.3.0)
+
+The module optimizes the system by itself. `bin/optimize.sh apply` runs at every boot from `service.sh`, and it needs no switch. It lowers idle power and RAM pressure. It does not turn off apps, notifications or CPU speed.
+
+- Android runtime: `cached_apps_freezer` = `enabled` (cached apps freeze and reopen where you left them), `app_standby_enabled` = 1, `app_auto_restriction_enabled` = 1, `adaptive_battery_management_enabled` = 1, `mobile_data_always_on` = 0 (the mobile radio stays off while Wi-Fi is on), `wifi_power_save` = 1, `wifi_scan_always_enabled` = 0, `ble_scan_always_enabled` = 0, `wifi_wakeup_enabled` = 0, `nearby_scanning_enabled` = 0 and `nearby_scanning_permission_allowed` = 0 (no background or wake-up scanning), `enhanced_processing` = 0 and `sem_enhanced_cpu_responsiveness` = 0 (no Samsung extra CPU boost; top speed stays the same), and short Doze timers (`device_idle_constants`, deep sleep about 1 minute after screen off; alarms can arrive a bit later).
+- DeviceConfig: `activity_manager max_cached_processes` = 24, so Android keeps fewer empty app processes in RAM (32 by default).
+- CPU scheduler: `schedutil/up_rate_limit_us` = 500 and `down_rate_limit_us` = 5000 when the kernel has them. Fast ramp-up on touch, slower drop, fewer needless frequency jumps.
+- Kernel VM: `dirty_writeback_centisecs` 6000, `dirty_expire_centisecs` 3000, `dirty_background_ratio` 5, `dirty_ratio` 10 (storage writes run in batches, so the eMMC wakes less), `swappiness` 100 (idle app memory goes to zram instead of being dropped), `page-cluster` 0, `vfs_cache_pressure` 100, `watermark_scale_factor` 100 (kswapd wakes earlier, so reclaim does not stall the UI), `compaction_proactiveness` 0 when the kernel has it, `kernel.printk` `4 4 1 7` (quiet kernel log), `sched_autogroup_enabled` 0 and `sched_boost` 0 (no global Qualcomm boost to the big cores).
+- Storage: scheduler `mq-deadline` or `deadline`, `read_ahead_kb` 512, `iostats` 0, `add_random` 0, `rq_affinity` 1, `nr_requests` 128 for the internal storage. loop, ram and zram devices are skipped.
+- GPU: `/sys/class/kgsl/kgsl-3d0/idle_timer` 60 ms and the Adreno idler (`adreno_idler_active` 1, `idleworkload` 5000, `idlewaitms` 400) when the kernel has it.
+- Network: `tcp_congestion_control` goes to `bbr`, `westwood` or `cubic` when the kernel has it.
+
+Every old value is saved once in `/data/adb/battery_longer_duration/auto.orig/` and `optimize.sh revert` puts all of them back (the installer calls it on removal). A value that the phone does not have is skipped. The Web UI has an **Automatic system optimization** card with no switches: it shows each of the 17 items as active or not and has an **Apply now** button that runs `optimize.sh apply` again. v1.3.2 removed the camera tweak and added the Wi-Fi/nearby scan and CPU boost automatic battery items. Some automatic values share a key with an optional switch (for example `freezer`, `doze`, `swappiness`, `readahead` or `tcp`); the automatic baseline is applied again at the next boot.
+
+## Automatic debloat (v1.3.0)
+
+`bin/debloat.sh apply` also runs at every boot. It works on user 0 only, so the APK stays in the read-only system image and every app comes back. It removes (with `pm uninstall -k --user 0`) only safe preinstalled extras:
+
+- Carrier app installers: `com.aura.oobe.samsung`, `com.aura.oobe.samsung.gl`, `android.autoinstalls.config.samsung`.
+- Samsung extras: Samsung Free (`com.samsung.android.app.spage`), Bixby Voice / wake word / service (`com.samsung.android.bixby.agent`, `.wakeup`, `.service`), Samsung Tips (`com.samsung.android.app.tips`), Samsung Members (`com.samsung.android.voc`), My Galaxy (`com.mygalaxy`), Knox analytics uploader (`com.samsung.android.knox.analytics.uploader`), Samsung Shop (`com.samsung.ecomm.global`), Galaxy Wearable stub (`com.samsung.android.app.watchmanagerstub`), carrier Chrome bookmarks (`com.sec.android.app.chromecustomizations`), preloaded OneDrive (`com.microsoft.skydrive`).
+- Disabled (not removed): Samsung DQA error reports (`com.samsung.android.dqagent`).
+
+Calls, SMS, mobile data, IMS/VoLTE, camera, fingerprint, Galaxy Store, Play Store, One UI Home, Samsung Keyboard, Device care and the Samsung/Google accounts are never touched. Every change is saved in `/data/adb/battery_longer_duration/debloat.done`. **Restore all** in the UI (or `bin/debloat.sh revert`, or removing the module) runs `cmd package install-existing --user 0` for removed apps and `pm enable` for disabled ones. Apps that the phone does not have are skipped. The UI has an **Automatic debloat** card that lists each package and whether it is done.
+
 ## Tweaks
 
-Normal settings (runnable without root): Power saving mode, Adaptive battery, App standby, Dark mode (`cmd uimode night`), Adaptive brightness, Reduce animations.
+Normal settings (runnable without root): Power saving mode, Adaptive battery, App standby with app auto-restriction (`app_standby_enabled` + `app_auto_restriction_enabled`), Dark mode (`cmd uimode night`), Adaptive brightness, Reduce animations.
 
-Root tweaks: 60 Hz lock, 75% resolution (`wm size` / `wm density`), remove Bixby / Bixby Wakeup / Samsung Free for user 0, app compile job, Low RAM flag (`resetprop ro.config.low_ram`), disable Wi-Fi and Bluetooth scanning, batch disk writes, conservative CPU governor, turn off cpu7, disable Samsung DQA.
+Battery extras (v1.0.8, in System tweaks): `doze` sets short Android Doze timers (`device_idle_constants`), `gmsbg` blocks Google Play Services background runs (`appops`), `freezer` sets `cached_apps_freezer` to `enabled`, `screenoff` sets the screen timeout to 15 seconds, `dataon` sets `mobile_data_always_on` to 0, and `trim` runs `sm fstrim` once in the background (Performance tweaks). The old Doze values, screen timeout and app op are saved and restored when the switch goes off. `gmsbg` can delay push notifications.
+
+Battery pack (v1.1.0, in System tweaks): `battprotect` turns on Samsung Protect battery (`protect_battery` = 1), which stops charging at 85% to slow battery aging (it does not add runtime on one charge). `deepsleep` puts a list of heavy social, video and shopping apps (Facebook, Instagram, TikTok, Snapchat, X, YouTube, Photos, Chrome, shopping apps and more) into the restricted standby bucket and blocks their background runs. `gmsdoze` takes Google Play Services and the Play Store out of the Doze whitelist and restricts the Play Store (the Universal GMS Doze idea). `datasaver` turns on Android Data Saver (`cmd netpolicy set restrict-background true`). `wifisave` sets `wifi_power_save` 1, `wifi_wakeup_enabled` 0 and turns off nearby scanning. `nospeed` sets `enhanced_processing` 0 and `sem_enhanced_cpu_responsiveness` 0, like a light performance profile. `sleep` also sets `app_auto_restriction_enabled` 1. Every switch saves the old value in `/data/adb/battery_longer_duration/<id>.orig` and restores it on off. Heavy-app sleep, GMS Doze, Data Saver and Wi-Fi save can delay notifications.
+
+New in v1.3.0: `lmk` (System tweaks) tunes Android's Low Memory Killer daemon with `resetprop` (`ro.lmk.kill_heaviest_task` true, `ro.lmk.psi_partial_stall_ms` 120, `ro.lmk.psi_complete_stall_ms` 500, `ro.lmk.kill_timeout_ms` 150) and sends `setprop lmkd.reinit 1` to reload them. It saves the old `ro.lmk.*` values and restores them on off. `netbuff` (Performance tweaks) raises `tcp_rmem`, `tcp_wmem`, `rmem_max` and `wmem_max` for faster downloads and restores them on off. `cachetrim` (Performance tweaks) runs `pm trim-caches` once to free app cache files.
+
+Root tweaks: 60 Hz lock, 75% resolution (`wm size` / `wm density`), remove Bixby / Bixby Wakeup / Samsung Free for user 0 (the short list; the full list is automatic debloat), app compile job, Low RAM flag (`resetprop ro.config.low_ram` — research says it can break UI on runtime change, use it only if you need it), disable Wi-Fi and Bluetooth scanning, batch disk writes, conservative CPU governor, turn off cpu7, cap CPU top speed at 80%, disable Samsung DQA.
+
+Performance tweaks: no animations (`animation_scale` 0), compile all apps for speed (`cmd package compile -m speed -a`), storage read-ahead (`read_ahead_kb` 512), low swap use (`vm.swappiness` 10 — this works against the automatic swappiness 100; use the automatic value on a 4 GB phone), fast GPU governor (Qualcomm), storage trim, bigger network buffers, free app caches.
+
+The camera tweak (`cam60`, 1080p 60 fps) was removed in v1.3.2. The installer deletes its old stock folder and state line. The module never touches the Camera app now.
+
+Floating feature tweaks (`floating_feature.xml`): `ffspeed` turns on High performance mode and enhanced CPU responsiveness, `ffsmooth` turns on flagship launcher animations, smooth scroll and 3D transitions, and `ffbattery` turns on the Ultra power saving option and turns off Samsung marketing info and Smart Switch support. It does not touch screen blur: on One UI 7 the blur flags (`SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_PARTIAL_BLUR` and `SEC_FLOATING_FEATURE_GRAPHICS_SUPPORT_CAPTURED_BLUR`) control system transparency. Old versions set them to `FALSE`; the patcher now sets them back to `TRUE` when they are `FALSE`. The script patches every `floating_feature.xml` it finds (`/system/etc`, `/vendor/etc`, `/product/etc`, `/system_ext/etc`, `/odm/etc`) into the module overlay folder. All active switches share one patched file. The switches need a reboot. The switch off removes the overlay files.
+
+Galaxy A23 4G tweaks: boost the big CPU cores (Cortex-A73 cluster, `performance` governor), lock the screen to 90 Hz, storage I/O scheduler `deadline`, keep files in RAM cache (`vm.vfs_cache_pressure` 50), faster network control (`tcp_congestion_control` `bbr` or `westwood`). Every sysfs/proc value is saved in `/data/adb/battery_longer_duration/<id>.orig` and restored when the switch goes off.
 
 Each switch runs one command. If a command fails on your phone (for example the kernel has no `conservative` governor or no `cpu7`), the switch goes back and a toast shows the error. Boot, action and uninstall scripts use the same controller, and `tweaks.sh` only applies a tweak when the phone accepts it.
+
+## Transparency on One UI 7
+
+- If blur and transparency in panels, menus and dialogs are off, check Settings > Accessibility > Vision enhancements > Reduce transparency and blur. Turn it off. This is a system setting; the module never changes it.
+- The module no longer turns off `PARTIAL_BLUR` or `CAPTURED_BLUR`. Turn any floating feature switch off and on again, then reboot, or just update the module and reboot. The overlay is rebuilt with blur on.
+
+## Notes on One UI 5.1 and the A23 4G
+
+- The A23 4G runs Linux 4.19. Nodes such as `compaction_proactiveness`, `schedutil` rate limits, the Adreno idler or `watermark_scale_factor` can be missing or overwritten by Samsung. A missing node is skipped; the log shows the count of applied items.
+- The debloat list is based on community lists (Universal Android Debloater, Android Debloat List, XDA). It was not tested on a real SM-A235M in this project. Restore all brings apps back if something you use disappears.
+- zram size, `min_free_kbytes` and RAM Plus are left alone on purpose: wrong values can cause app kills, stutter or boot problems.
+- A Magisk module cannot recreate One UI 5.1 firmware, the kernel or the modem. It tunes settings and kernel values that already exist on the phone.
+- The battery time numbers in the UI are rough estimates, not measurements. The automatic optimizer and debloat add a rough +2h 30m to the estimate.
 
 ## Test locally (no phone)
 
 ```sh
 sh -n module/bin/tweaks.sh
+sh -n module/bin/optimize.sh
+sh -n module/bin/debloat.sh
+sh -n module/service.sh
+sh -n module/action.sh
+sh -n module/uninstall.sh
+sh -n module/customize.sh
 node --check module/webroot/app.js
 bash build.sh
 ```
 
-`bin/tweaks.sh` accepts `BLD_DATA=/tmp/dir` to use another state folder, and `BLD_PRIME_CORE=4` to pick the core that the `prime` tweak turns off.
+`bin/tweaks.sh`, `bin/optimize.sh` and `bin/debloat.sh` accept `BLD_DATA=/tmp/dir` to use another state folder, and `tweaks.sh` accepts `BLD_PRIME_CORE=4` to pick the core that the `prime` tweak turns off.
 
 ## Notes
 
 - These are root tweaks. A locked bootloader blocks them. Back up your data first.
-- The battery time numbers in the UI are rough estimates, not measurements.
 - Do not run `apply-all` tweaks that your phone does not support; the log will show `FAILED`.
+- Reboot after install or before judging battery. Measure with `dumpsys batterystats` or the Battery screen over 2–3 days.

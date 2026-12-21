@@ -87,6 +87,14 @@ apply_auto() {
   # No background Wi-Fi or Bluetooth scanning, so the radios wake less.
   set_keep global wifi_scan_always_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   set_keep global ble_scan_always_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
+  # No Wi-Fi wake-up scan and no nearby device scanning: radios sleep more.
+  set_keep global wifi_wakeup_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
+  set_keep system nearby_scanning_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
+  set_keep system nearby_scanning_permission_allowed 0 >/dev/null 2>&1 && ok=$((ok + 1))
+  # Turn off Samsung extra CPU boost. It adds heat and drain without raising
+  # the top speed, so the phone still runs at full speed when it needs to.
+  set_keep global enhanced_processing 0 >/dev/null 2>&1 && ok=$((ok + 1))
+  set_keep global sem_enhanced_cpu_responsiveness 0 >/dev/null 2>&1 && ok=$((ok + 1))
   # Short Doze timers.
   set_keep global device_idle_constants "$DOZE" >/dev/null 2>&1 && ok=$((ok + 1))
 
@@ -284,6 +292,13 @@ status_auto() {
   v=$(sget global wifi_scan_always_enabled)
   b=$(sget global ble_scan_always_enabled)
   if [ "$v" = 0 ] && [ "$b" = 0 ]; then echo "scan=1"; else echo "scan=0"; fi
+  v=$(sget global wifi_wakeup_enabled)
+  a=$(sget system nearby_scanning_enabled)
+  b=$(sget system nearby_scanning_permission_allowed)
+  if [ "$v" = 0 ] && [ "$a" = 0 ] && [ "$b" = 0 ]; then echo "wifiscan=1"; else echo "wifiscan=0"; fi
+  v=$(sget global enhanced_processing)
+  a=$(sget global sem_enhanced_cpu_responsiveness)
+  if [ "$v" = 0 ] && [ "$a" = 0 ]; then echo "speedboost=1"; else echo "speedboost=0"; fi
   case "$(sget global device_idle_constants)" in
     *idle_after_inactive_to=60000*) echo "doze=1" ;;
     *) echo "doze=0" ;;
