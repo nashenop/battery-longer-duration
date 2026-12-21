@@ -42,20 +42,10 @@
   // Automatic system optimization. Always on; these rows have no switch.
   // Each key matches one line of "optimize.sh status".
   const AUTO_META = [
-    { key: "freezer", title: "Freeze cached apps", sub: "Apps kept in RAM are frozen in the background. They reopen where you left them." },
-    { key: "standby", title: "App standby active", sub: "Unused apps cannot run in the background." },
-    { key: "restriction", title: "Auto-restriction on", sub: "Unused apps lose permissions and free space." },
-    { key: "adaptive", title: "Adaptive battery on", sub: "Android limits battery for apps you do not use." },
-    { key: "data", title: "Mobile data off with Wi-Fi", sub: "The mobile radio stays off while Wi-Fi is connected. Mobile data returns when Wi-Fi is off." },
-    { key: "wifi", title: "Wi-Fi power save", sub: "The Wi-Fi modem sleeps between packets." },
     { key: "scan", title: "Background scanning off", sub: "Wi-Fi and Bluetooth do not scan for nearby networks or devices while idle." },
-    { key: "wifiscan", title: "Wi-Fi and nearby scan off", sub: "Turns off the Wi-Fi wake-up scan and nearby device scanning, so the radios sleep more." },
-    { key: "doze", title: "Short Doze timers", sub: "The phone enters deep sleep about 1 minute after the screen is off. Alarms can arrive a bit later." },
+    { key: "wifiscan", title: "Wi-Fi and nearby scan off", sub: "Turns off the Wi-Fi wake-up scan and nearby device scanning, so the radios sleep more. Wi-Fi speed and notifications stay normal." },
     { key: "schedutil", title: "Fast CPU ramping", sub: "The CPU scales up fast on touch and steps down 2 ms after the work ends. No lag and fewer needless frequency jumps." },
-    { key: "sysctl", title: "Memory and disk tuning", sub: "Writes dirty pages after 15 s, reads swap in small batches, wakes the memory cleaner earlier and keeps kernel logs quiet." },
-    { key: "io", title: "Storage queue tuning", sub: "256 KB read-ahead, no I/O statistics, fewer queued requests. The stock scheduler stays, so the eMMC stays fast." },
-    { key: "gpu", title: "GPU idle save", sub: "The Adreno GPU sleeps a bit sooner and uses the Adreno idler when the kernel has it." },
-    { key: "tcp", title: "Efficient network control", sub: "Uses BBR or westwood when the kernel has it." },
+    { key: "io", title: "Storage queue tuning", sub: "256 KB read-ahead, no I/O statistics or random entropy. The stock scheduler and queue depth stay, so the storage stays fast." },
   ];
 
   // Packages that bin/debloat.sh removes or disables. Keep in sync with the script.

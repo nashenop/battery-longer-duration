@@ -15,7 +15,7 @@ LOG="$DATA/tweaks.log"
 MODDIR=${BLD_MODDIR:-$(cd "${0%/*}/.." 2>/dev/null && pwd)}
 
 ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery doze screenoff freezer gmsbg dataon battprotect nospeed wifisave gmsdoze deepsleep datasaver trim lmk netbuff cachetrim"
-DEFAULT_ON="power adaptive sleep dark bright"
+DEFAULT_ON="dark bright"
 BLOAT="com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.app.spage"
 DQA="com.samsung.android.dqagent"
 

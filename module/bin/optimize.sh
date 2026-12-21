@@ -99,35 +99,46 @@ restore_old() {
   fi
 }
 
+# Put one saved Android setting back to its old value and drop its line.
+restore_setting() {
+  sf=$1
+  key=$2
+  [ -f "$sf" ] || return 0
+  tmp="$sf.tmp"
+  : > "$tmp" 2>/dev/null || return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    nk=${line%%=*}
+    val=${line#*=}
+    if [ "$nk" = "$key" ]; then
+      ns=${nk%% *}
+      k=${nk#* }
+      if [ -z "$val" ] || [ "$val" = "__null__" ]; then
+        settings delete "$ns" "$k" >/dev/null 2>&1
+      else
+        settings put "$ns" "$k" "$val" >/dev/null 2>&1
+      fi
+    else
+      echo "$line" >> "$tmp"
+    fi
+  done < "$sf"
+  if [ -s "$tmp" ]; then
+    mv "$tmp" "$sf" 2>/dev/null
+  else
+    rm -f "$tmp" "$sf"
+  fi
+}
+
 apply_auto() {
   mkdir -p "$ORIG" 2>/dev/null
   ok=0
 
-  # Undo slow values left by older versions (v1.3.3 and below).
-  # Samsung CPU boost stays on, so the UI reacts fast on touch.
-  sf="$ORIG/settings.orig"
-  if [ -f "$sf" ]; then
-    tmp="$sf.tmp"
-    : > "$tmp"
-    while IFS= read -r line; do
-      [ -n "$line" ] || continue
-      nk=${line%%=*}
-      val=${line#*=}
-      case "$nk" in
-        "global enhanced_processing"|"global sem_enhanced_cpu_responsiveness")
-          if [ "$val" = "__null__" ]; then
-            settings delete "global" "${nk#* }" >/dev/null 2>&1
-          elif [ -n "$val" ]; then
-            settings put "global" "${nk#* }" "$val" >/dev/null 2>&1
-          fi
-          ;;
-        *)
-          echo "$line" >> "$tmp"
-          ;;
-      esac
-    done < "$sf"
-    if [ -s "$tmp" ]; then mv "$tmp" "$sf" 2>/dev/null; else rm -f "$tmp" "$sf"; fi
-  fi
+  # Undo slow values from every older version (v1.3.4 and below).
+  # Stock app caching, stock Doze, stock CPU boost, stock GPU wake, stock
+  # network control and stock memory values make the phone fast again.
+  for sk in cached_apps_freezer app_standby_enabled app_auto_restriction_enabled adaptive_battery_management_enabled mobile_data_always_on wifi_power_save device_idle_constants enhanced_processing sem_enhanced_cpu_responsiveness; do
+    restore_setting "$ORIG/settings.orig" "global $sk"
+  done
   # DeviceConfig: return the cached app pool to the stock size.
   sf="$ORIG/device_config.orig"
   if [ -f "$sf" ]; then
@@ -153,24 +164,22 @@ apply_auto() {
     done < "$sf"
     if [ -s "$tmp" ]; then mv "$tmp" "$sf" 2>/dev/null; else rm -f "$tmp" "$sf"; fi
   fi
-  # Kernel: watermarks, compaction, timer migration, task migration cost
-  # and the global Qualcomm boost go back to the stock values.
-  for pf in /proc/sys/vm/watermark_boost_factor /proc/sys/vm/compaction_proactiveness /proc/sys/kernel/timer_migration /proc/sys/kernel/sched_migration_cost_ns /proc/sys/kernel/sched_boost; do
-    restore_old "$ORIG/sysctl.orig" "$pf"
-  done
-  # Storage: return every device to its stock I/O scheduler.
+  # Kernel memory, log and boost values go back to stock.
+  restore_old "$ORIG/sysctl.orig" '*'
+  # Storage: stock scheduler and stock queue depth and affinity.
   restore_old "$ORIG/scheduler.orig" '*'
+  restore_old "$ORIG/io.orig" '*/queue/rq_affinity'
+  restore_old "$ORIG/io.orig" '*/queue/nr_requests'
+  # GPU wake values: the stock GPU sleep makes scrolling smooth.
+  restore_old "$ORIG/gpu.orig" '*'
+  # Network: stock congestion control (cubic) on this phone.
+  if [ -f "$ORIG/tcp.orig" ] && [ -f "$ORIG/tcp.path" ]; then
+    tf=$(cat "$ORIG/tcp.path" 2>/dev/null)
+    tv=$(cat "$ORIG/tcp.orig" 2>/dev/null)
+    [ -n "$tf" ] && [ -n "$tv" ] && echo "$tv" > "$tf" 2>/dev/null
+  fi
+  rm -f "$ORIG/tcp.orig" "$ORIG/tcp.path"
 
-  # Android runtime: freeze cached apps, restore them where you left them.
-  set_keep global cached_apps_freezer enabled >/dev/null 2>&1 && ok=$((ok + 1))
-  # Keep app standby and auto-restriction active: idle apps cannot run.
-  set_keep global app_standby_enabled 1 >/dev/null 2>&1 && ok=$((ok + 1))
-  set_keep global app_auto_restriction_enabled 1 >/dev/null 2>&1 && ok=$((ok + 1))
-  set_keep global adaptive_battery_management_enabled 1 >/dev/null 2>&1 && ok=$((ok + 1))
-  # Drop mobile data when Wi-Fi is on. Mobile data still works without Wi-Fi.
-  set_keep global mobile_data_always_on 0 >/dev/null 2>&1 && ok=$((ok + 1))
-  # Wi-Fi modem sleeps between packets.
-  set_keep global wifi_power_save 1 >/dev/null 2>&1 && ok=$((ok + 1))
   # No background Wi-Fi or Bluetooth scanning, so the radios wake less.
   set_keep global wifi_scan_always_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   set_keep global ble_scan_always_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
@@ -178,8 +187,6 @@ apply_auto() {
   set_keep global wifi_wakeup_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   set_keep system nearby_scanning_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   set_keep system nearby_scanning_permission_allowed 0 >/dev/null 2>&1 && ok=$((ok + 1))
-  # Short Doze timers.
-  set_keep global device_idle_constants "$DOZE" >/dev/null 2>&1 && ok=$((ok + 1))
 
   # CPU scheduler: schedutil picks the frequency. A short up delay gives a
   # fast response on touch. The down delay of 2 ms drops the frequency soon
@@ -194,69 +201,19 @@ apply_auto() {
     [ -f "$d" ] && write_keep schedutil.orig "$d" "$down" && ok=$((ok + 1))
   done
 
-  # Kernel VM: write dirty pages after 15 s, keep more clean RAM for file
-  # cache (swappiness 60), read 4 swap pages at a time (page-cluster 2),
-  # wake kswapd earlier (watermark 150) so reclaim does not stall the UI.
-  for kv in dirty_writeback_centisecs=1500 dirty_expire_centisecs=1500 dirty_background_ratio=10 dirty_ratio=20 swappiness=60 page-cluster=2 vfs_cache_pressure=100 watermark_scale_factor=150; do
-    k=${kv%%=*}
-    v=${kv#*=}
-    write_keep sysctl.orig "/proc/sys/vm/$k" "$v" && ok=$((ok + 1))
-  done
-
-  # Kernel misc: quiet log and no desktop session autogroups.
-  for kv in printk:"4 4 1 7" sched_autogroup_enabled:0; do
-    k=${kv%%:*}
-    v=${kv#*:}
-    write_keep sysctl.orig "/proc/sys/kernel/$k" "$v" && ok=$((ok + 1))
-  done
-
   # Storage queue: keep the stock scheduler, 256 KB read-ahead, no I/O
-  # statistics or random entropy, 128 queued requests. The scheduler is not
-  # changed any more: on eMMC the deadline default was slower.
+  # statistics or random entropy. Queue depth and CPU affinity stay stock.
   for f in /sys/block/*/queue/scheduler; do
     [ -f "$f" ] || continue
     dev=$(basename "$(dirname "$(dirname "$f")")")
     case "$dev" in loop*|ram*|zram*) continue ;; esac
     q=${f%/*}
-    for kv in read_ahead_kb=256 iostats=0 add_random=0 rq_affinity=1 nr_requests=128; do
+    for kv in read_ahead_kb=256 iostats=0 add_random=0; do
       k=${kv%%=*}
       v=${kv#*=}
       write_keep io.orig "$q/$k" "$v" && ok=$((ok + 1))
     done
   done
-
-  # GPU (Adreno 610 on the A23 4G): enter the low-power sleep a bit sooner
-  # and use the Adreno idler when the kernel has it.
-  g=/sys/class/kgsl/kgsl-3d0/idle_timer
-  write_keep gpu.orig "$g" 60 && ok=$((ok + 1))
-  idir=/sys/module/adreno_idler/parameters
-  if [ -d "$idir" ]; then
-    for kv in adreno_idler_active=1 adreno_idler_idleworkload=5000 adreno_idler_idlewaitms=400; do
-      k=${kv%%=*}
-      v=${kv#*=}
-      write_keep gpu.orig "$idir/$k" "$v" && ok=$((ok + 1))
-    done
-  fi
-
-  # Network: BBR / westwood can finish transfers with fewer retries.
-  f=/proc/sys/net/ipv4/tcp_congestion_control
-  a=/proc/sys/net/ipv4/tcp_available_congestion_control
-  if [ -f "$f" ] && [ -f "$a" ]; then
-    avail=$(cat "$a" 2>/dev/null)
-    pick=""
-    for c in bbr westwood cubic; do
-      case " $avail " in *" $c "*) pick="$c"; break ;; esac
-    done
-    if [ -n "$pick" ]; then
-      sf="$ORIG/tcp.orig"
-      dfsf="$ORIG/tcp.path"
-      [ -f "$dfsf" ] || echo "$f" > "$dfsf"
-      if [ ! -f "$sf" ]; then
-        cat "$f" > "$sf" 2>/dev/null
-      fi
-      echo "$pick" > "$f" 2>/dev/null && ok=$((ok + 1))
-    fi
-  fi
 
   log "auto apply done ($ok items)"
   if [ "$ok" -gt 0 ]; then
@@ -342,18 +299,6 @@ revert_auto() {
 }
 
 status_auto() {
-  v=$(sget global cached_apps_freezer)
-  [ "$v" = enabled ] && echo "freezer=1" || echo "freezer=0"
-  v=$(sget global app_standby_enabled)
-  [ "$v" = 1 ] && echo "standby=1" || echo "standby=0"
-  v=$(sget global app_auto_restriction_enabled)
-  [ "$v" = 1 ] && echo "restriction=1" || echo "restriction=0"
-  v=$(sget global adaptive_battery_management_enabled)
-  [ "$v" = 1 ] && echo "adaptive=1" || echo "adaptive=0"
-  v=$(sget global mobile_data_always_on)
-  [ "$v" = 0 ] && echo "data=1" || echo "data=0"
-  v=$(sget global wifi_power_save)
-  [ "$v" = 1 ] && echo "wifi=1" || echo "wifi=0"
   v=$(sget global wifi_scan_always_enabled)
   b=$(sget global ble_scan_always_enabled)
   if [ "$v" = 0 ] && [ "$b" = 0 ]; then echo "scan=1"; else echo "scan=0"; fi
@@ -361,15 +306,8 @@ status_auto() {
   a=$(sget system nearby_scanning_enabled)
   b=$(sget system nearby_scanning_permission_allowed)
   if [ "$v" = 0 ] && [ "$a" = 0 ] && [ "$b" = 0 ]; then echo "wifiscan=1"; else echo "wifiscan=0"; fi
-  case "$(sget global device_idle_constants)" in
-    *idle_after_inactive_to=60000*) echo "doze=1" ;;
-    *) echo "doze=0" ;;
-  esac
   [ -f "$ORIG/schedutil.orig" ] && echo "schedutil=1" || echo "schedutil=0"
-  [ -f "$ORIG/sysctl.orig" ] && echo "sysctl=1" || echo "sysctl=0"
   [ -f "$ORIG/io.orig" ] && echo "io=1" || echo "io=0"
-  [ -f "$ORIG/gpu.orig" ] && echo "gpu=1" || echo "gpu=0"
-  [ -f "$ORIG/tcp.orig" ] && echo "tcp=1" || echo "tcp=0"
   echo "OK auto status"
 }
 
