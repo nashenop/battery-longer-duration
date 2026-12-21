@@ -70,6 +70,17 @@ sget() {
   settings get "$1" "$2" 2>/dev/null | tr -d '\r'
 }
 
+# True when the phone runs a Qualcomm Snapdragon 680 (SM6225).
+# The Galaxy A23 4G has this chip (ro.board.platform=sm6225).
+soc_is_sd680() {
+  for p in ro.board.platform ro.soc.model ro.hardware ro.product.board; do
+    case "$(getprop "$p" 2>/dev/null)" in
+      sm6225|SM6225|sdm680|SDM680|SD680|sd680) return 0 ;;
+    esac
+  done
+  return 1
+}
+
 apply_auto() {
   mkdir -p "$ORIG" 2>/dev/null
   ok=0
@@ -106,11 +117,28 @@ apply_auto() {
 
   # CPU scheduler: schedutil picks the frequency. Short up delay gives a
   # fast response; a longer down delay stops needless frequency jumps.
+  # On the Snapdragon 680 (Galaxy A23 4G) the 4 Cortex-A73 big cores get a
+  # longer down delay and the 4 Cortex-A53 little cores ramp slower, so the
+  # big cluster stays off for light work and the little cluster saves power.
+  sd680=0
+  soc_is_sd680 && sd680=1
   for f in /sys/devices/system/cpu/cpufreq/policy*/schedutil/up_rate_limit_us; do
     [ -f "$f" ] || continue
-    write_keep schedutil.orig "$f" 500 && ok=$((ok + 1))
-    d=${f%/*}/down_rate_limit_us
-    [ -f "$d" ] && write_keep schedutil.orig "$d" 5000 && ok=$((ok + 1))
+    updir=${f%/*}
+    up=500
+    down=5000
+    if [ "$sd680" = 1 ]; then
+      max=$(cat "$updir/../cpuinfo_max_freq" 2>/dev/null | tr -dc '0-9')
+      if [ -n "$max" ] && [ "$max" -ge 2000000 ] 2>/dev/null; then
+        down=8000
+      else
+        up=1000
+        down=3000
+      fi
+    fi
+    write_keep schedutil.orig "$f" "$up" && ok=$((ok + 1))
+    d=$updir/down_rate_limit_us
+    [ -f "$d" ] && write_keep schedutil.orig "$d" "$down" && ok=$((ok + 1))
   done
 
   # Kernel VM: batch storage writes (the chip wakes less), swap to zram
@@ -130,6 +158,19 @@ apply_auto() {
     v=${kv#*:}
     write_keep sysctl.orig "/proc/sys/kernel/$k" "$v" && ok=$((ok + 1))
   done
+
+  # Snapdragon 680 (SM6225) extras, only when the chip is detected.
+  # Fewer memory-statistics wakeups, no timer migration between cores, no
+  # watermark boost and a higher task-migration cost, so tasks stay on the
+  # little cores more and the big cores wake less. Every value is saved
+  # and reverted like the other kernel values.
+  if [ "$sd680" = 1 ]; then
+    for kv in /proc/sys/vm/stat_interval=10 /proc/sys/vm/watermark_boost_factor=0 /proc/sys/kernel/timer_migration=0 /proc/sys/kernel/sched_migration_cost_ns=5000000; do
+      pf=${kv%%=*}
+      v=${kv#*=}
+      write_keep sysctl.orig "$pf" "$v" && ok=$((ok + 1))
+    done
+  fi
 
   # Storage queue: deadline / mq-deadline scheduler, 512 KB read-ahead,
   # no I/O statistics or random entropy, 128 queued requests.
@@ -306,6 +347,11 @@ status_auto() {
   [ -f "$ORIG/device_config.orig" ] && echo "devcfg=1" || echo "devcfg=0"
   [ -f "$ORIG/schedutil.orig" ] && echo "schedutil=1" || echo "schedutil=0"
   [ -f "$ORIG/sysctl.orig" ] && echo "sysctl=1" || echo "sysctl=0"
+  if soc_is_sd680 && grep -qE '^/proc/sys/(vm/stat_interval|vm/watermark_boost_factor|kernel/timer_migration|kernel/sched_migration_cost_ns)=' "$ORIG/sysctl.orig" 2>/dev/null; then
+    echo "sd680=1"
+  else
+    echo "sd680=0"
+  fi
   [ -f "$ORIG/scheduler.orig" ] && echo "sched=1" || echo "sched=0"
   [ -f "$ORIG/io.orig" ] && echo "io=1" || echo "io=0"
   [ -f "$ORIG/gpu.orig" ] && echo "gpu=1" || echo "gpu=0"

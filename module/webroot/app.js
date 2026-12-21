@@ -51,6 +51,7 @@
     { key: "scan", title: "Background scanning off", sub: "Wi-Fi and Bluetooth do not scan for nearby networks or devices while idle." },
     { key: "wifiscan", title: "Wi-Fi and nearby scan off", sub: "Turns off the Wi-Fi wake-up scan and nearby device scanning, so the radios sleep more." },
     { key: "speedboost", title: "Samsung CPU boost off", sub: "Turns off enhanced processing and the extra CPU boost. The CPU still reaches full speed when needed." },
+    { key: "sd680", title: "Snapdragon 680 tuning", sub: "Detects the Snapdragon 680 (SM6225). Tunes the 4 Cortex-A73 big cores and 4 Cortex-A53 little cores, the Adreno 610 GPU, memory and eMMC storage. Skipped on other chips." },
     { key: "doze", title: "Short Doze timers", sub: "The phone enters deep sleep about 1 minute after the screen is off. Alarms can arrive a bit later." },
     { key: "devcfg", title: "Smaller cached app pool", sub: "Keeps up to 24 empty app processes in RAM instead of 32, so more RAM stays free." },
     { key: "schedutil", title: "Smart CPU ramping", sub: "The CPU scales up fast on touch and drops frequency more slowly, so it makes fewer needless jumps." },
