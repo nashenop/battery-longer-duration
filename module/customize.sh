@@ -12,7 +12,7 @@ fi
 ui_print "- Installing Battery Longer Duration"
 ui_print "- Automatic system optimization runs at every boot"
 ui_print "- Automatic debloat runs at every boot and is reversible"
-ui_print "- Snapdragon 680 (SM6225) tuning runs automatically on this chip"
+ui_print "- Slow values from old versions are set back to stock at boot"
 # Clean leftovers from old versions that had the camera tweak.
 rm -rf /data/adb/battery_longer_duration/cam60_stock /data/adb/battery_longer_duration/cam60.paths 2>/dev/null
 [ -f /data/adb/battery_longer_duration/state.conf ] && sed -i '/^cam60=/d' /data/adb/battery_longer_duration/state.conf 2>/dev/null
