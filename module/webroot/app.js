@@ -44,7 +44,6 @@
   const AUTO_META = [
     { key: "scan", title: "Background scanning off", sub: "Wi-Fi and Bluetooth do not scan for nearby networks or devices while idle." },
     { key: "wifiscan", title: "Wi-Fi and nearby scan off", sub: "Turns off the Wi-Fi wake-up scan and nearby device scanning, so the radios sleep more. Wi-Fi speed and notifications stay normal." },
-    { key: "anim", title: "Half-speed animations", sub: "Window, menu and app animations run at 0.5x instead of 1x. The phone feels faster and the screen uses less CPU. The animations still play, and stock 1x comes back with revert." },
     { key: "schedutil", title: "Fast CPU ramping", sub: "The CPU scales up fast on touch and steps down 2 ms after the work ends. No lag and fewer needless frequency jumps." },
     { key: "io", title: "Storage queue tuning", sub: "256 KB read-ahead, no I/O statistics or random entropy. The stock scheduler and queue depth stay, so the storage stays fast." },
     { key: "maint", title: "Light maintenance every 3 days", sub: "In the background every 3 days: compiles apps with their usage profiles, frees app caches and trims the storage. Apps start faster and the storage stays fast. Runs 5 minutes after boot when due." },

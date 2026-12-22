@@ -11,7 +11,7 @@ fi
 
 ui_print "- Installing Battery Longer Duration"
 ui_print "- Automatic system optimization runs at every boot"
-ui_print "- Animations run at half speed for a faster feel"
+ui_print "- Animations stay at their stock speed"
 ui_print "- Automatic debloat runs at every boot and is reversible"
 ui_print "- Maintenance every 3 days keeps apps compiled and storage fast"
 ui_print "- Slow values from old versions are set back to stock at boot"

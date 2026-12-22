@@ -139,6 +139,11 @@ apply_auto() {
   for sk in cached_apps_freezer app_standby_enabled app_auto_restriction_enabled adaptive_battery_management_enabled mobile_data_always_on wifi_power_save device_idle_constants enhanced_processing sem_enhanced_cpu_responsiveness; do
     restore_setting "$ORIG/settings.orig" "global $sk"
   done
+  # v1.3.8: the half-speed animation tweak from v1.3.7 is gone. Put the
+  # stock animation speed back on phones that got it.
+  for sk in window_animation_scale transition_animation_scale animator_duration_scale; do
+    restore_setting "$ORIG/settings.orig" "global $sk"
+  done
   # DeviceConfig: return the cached app pool to the stock size.
   sf="$ORIG/device_config.orig"
   if [ -f "$sf" ]; then
@@ -188,12 +193,6 @@ apply_auto() {
   set_keep system nearby_scanning_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   set_keep system nearby_scanning_permission_allowed 0 >/dev/null 2>&1 && ok=$((ok + 1))
 
-  # Short, smooth animation scales: the phone feels faster and the UI wakes
-  # the CPU for less time. 0.5 keeps the animations, so the phone still looks
-  # normal. Stock is 1.0 and comes back with revert.
-  set_keep global window_animation_scale 0.5 >/dev/null 2>&1 && ok=$((ok + 1))
-  set_keep global transition_animation_scale 0.5 >/dev/null 2>&1 && ok=$((ok + 1))
-  set_keep global animator_duration_scale 0.5 >/dev/null 2>&1 && ok=$((ok + 1))
 
   # CPU scheduler: schedutil picks the frequency. A short up delay gives a
   # fast response on touch. The down delay of 2 ms drops the frequency soon
@@ -313,10 +312,6 @@ status_auto() {
   a=$(sget system nearby_scanning_enabled)
   b=$(sget system nearby_scanning_permission_allowed)
   if [ "$v" = 0 ] && [ "$a" = 0 ] && [ "$b" = 0 ]; then echo "wifiscan=1"; else echo "wifiscan=0"; fi
-  w=$(sget global window_animation_scale)
-  t=$(sget global transition_animation_scale)
-  d=$(sget global animator_duration_scale)
-  if [ "$w" = 0.5 ] && [ "$t" = 0.5 ] && [ "$d" = 0.5 ]; then echo "anim=1"; else echo "anim=0"; fi
   [ -f "$ORIG/schedutil.orig" ] && echo "schedutil=1" || echo "schedutil=0"
   [ -f "$ORIG/io.orig" ] && echo "io=1" || echo "io=0"
   # Background maintenance: 1 when it ran in the last 4 days.
