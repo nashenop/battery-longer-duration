@@ -21,7 +21,7 @@ State is kept in `/data/adb/battery_longer_duration/state.conf`. Logs go to `twe
 
 ## Install
 
-1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.9.zip`.
+1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.10.zip`.
 2. Flash the zip in the Magisk app (or KernelSU / APatch) and reboot.
 3. Open the Web UI from your root manager. Magisk itself has no WebView, so use one of these:
    - the WebUI X or MMRL app (they open `webroot/` of any installed module),
@@ -69,6 +69,8 @@ Normal settings (runnable without root): Power saving mode, Adaptive battery, Ap
 Battery extras (v1.0.8, in System tweaks): `doze` sets short Android Doze timers (`device_idle_constants`), `gmsbg` blocks Google Play Services background runs (`appops`), `freezer` sets `cached_apps_freezer` to `enabled`, `screenoff` sets the screen timeout to 15 seconds, `dataon` sets `mobile_data_always_on` to 0, and `trim` runs `sm fstrim` once in the background (Performance tweaks). The old Doze values, screen timeout and app op are saved and restored when the switch goes off. `gmsbg` can delay push notifications.
 
 Battery pack (v1.1.0, in System tweaks): `battprotect` turns on Samsung Protect battery (`protect_battery` = 1), which stops charging at 85% to slow battery aging (it does not add runtime on one charge). `deepsleep` puts a list of heavy social, video and shopping apps (Facebook, Instagram, TikTok, Snapchat, X, YouTube, Photos, Chrome, shopping apps and more) into the restricted standby bucket and blocks their background runs. `gmsdoze` takes Google Play Services and the Play Store out of the Doze whitelist and restricts the Play Store (the Universal GMS Doze idea). `datasaver` turns on Android Data Saver (`cmd netpolicy set restrict-background true`). `wifisave` sets `wifi_power_save` 1, `wifi_wakeup_enabled` 0 and turns off nearby scanning. `nospeed` sets `enhanced_processing` 0 and `sem_enhanced_cpu_responsiveness` 0, like a light performance profile. `sleep` also sets `app_auto_restriction_enabled` 1. Every switch saves the old value in `/data/adb/battery_longer_duration/<id>.orig` and restores it on off. Heavy-app sleep, GMS Doze, Data Saver and Wi-Fi save can delay notifications.
+
+New in v1.3.10: `thermal` (System tweaks, off by default) turns off thermal throttling. It sets every `/sys/class/thermal/thermal_zone*/mode` it finds to `disabled` and sets the Qualcomm `msm_thermal` limits to 0. Every old value is saved in `/data/adb/battery_longer_duration/thermal.orig` and restored when the switch goes off. Warning: the phone can get hot; heat wears the battery and the phone can shut down by itself. If the phone has no thermal zone control, the switch stays off and shows an error.
 
 New in v1.3.0: `lmk` (System tweaks) tunes Android's Low Memory Killer daemon with `resetprop` (`ro.lmk.kill_heaviest_task` true, `ro.lmk.psi_partial_stall_ms` 120, `ro.lmk.psi_complete_stall_ms` 500, `ro.lmk.kill_timeout_ms` 150) and sends `setprop lmkd.reinit 1` to reload them. It saves the old `ro.lmk.*` values and restores them on off. `netbuff` (Performance tweaks) raises `tcp_rmem`, `tcp_wmem`, `rmem_max` and `wmem_max` for faster downloads and restores them on off. `cachetrim` (Performance tweaks) runs `pm trim-caches` once to free app cache files.
 

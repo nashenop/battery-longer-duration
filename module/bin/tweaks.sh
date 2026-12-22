@@ -14,7 +14,7 @@ LOG="$DATA/tweaks.log"
 # tweaks write an overlay file into $MODDIR/system so Magisk mounts it at boot.
 MODDIR=${BLD_MODDIR:-$(cd "${0%/*}/.." 2>/dev/null && pwd)}
 
-ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery doze screenoff freezer gmsbg dataon battprotect nospeed wifisave gmsdoze deepsleep datasaver trim lmk netbuff cachetrim"
+ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery doze screenoff freezer gmsbg dataon battprotect nospeed wifisave gmsdoze deepsleep datasaver trim lmk netbuff cachetrim thermal"
 DEFAULT_ON="dark bright"
 BLOAT="com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.app.spage"
 DQA="com.samsung.android.dqagent"
@@ -763,6 +763,44 @@ apply_smart() {
       # One-shot: free app caches now. Apps rebuild them when needed.
       if [ "$want" = "on" ]; then
         pm trim-caches 999999999999 >/dev/null 2>&1 || { FAIL_MSG="cachetrim: pm trim-caches failed"; return 1; }
+      fi
+      ;;
+    thermal)
+      # Turn off thermal throttling: set every kernel thermal zone to disabled
+      # and turn off the Qualcomm msm_thermal limits. Every old value is saved
+      # in $DATA/thermal.orig and put back on off. The phone can get hot and
+      # the battery ages faster, so use it with care.
+      tf="$DATA/thermal.orig"
+      if [ "$want" = "on" ]; then
+        [ -f "$tf" ] || : > "$tf"
+        wrote=0
+        for m in /sys/class/thermal/thermal_zone*/mode; do
+          [ -f "$m" ] || continue
+          cur=$(cat "$m" 2>/dev/null | tr -d '\r\n ')
+          case "$cur" in ''|disabled) continue ;; esac
+          grep -q "^$m=" "$tf" 2>/dev/null || echo "$m=$cur" >> "$tf"
+          echo disabled > "$m" 2>/dev/null && wrote=1
+        done
+        for f in /sys/module/msm_thermal/parameters/enabled /sys/module/msm_thermal/core_control/enabled; do
+          [ -f "$f" ] || continue
+          cur=$(cat "$f" 2>/dev/null | tr -d '\r\n ')
+          [ -n "$cur" ] || continue
+          grep -q "^$f=" "$tf" 2>/dev/null || echo "$f=$cur" >> "$tf"
+          echo 0 > "$f" 2>/dev/null && wrote=1
+        done
+        if [ "$wrote" = 0 ]; then
+          rm -f "$tf"
+          FAIL_MSG="thermal: no thermal control found on this phone"
+          return 1
+        fi
+      else
+        if [ -f "$tf" ]; then
+          while IFS='=' read -r f v; do
+            [ -n "$f" ] && [ -n "$v" ] || continue
+            echo "$v" > "$f" 2>/dev/null
+          done < "$tf"
+          rm -f "$tf"
+        fi
       fi
       ;;
     *)

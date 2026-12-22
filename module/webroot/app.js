@@ -383,6 +383,16 @@
       cmd: "settings put global protect_battery 1",
       icon: ICON.bolt,
     },
+    {
+      id: "thermal",
+      title: "Turn off thermal throttling",
+      subtitle: "Sets the kernel thermal zones to disabled and turns off the Qualcomm msm_thermal limit. The phone can keep full CPU speed for longer in games and heavy apps. Warning: the phone gets hot, heat wears the battery and the phone can turn off by itself. The switch off puts the old values back.",
+      minutes: 0,
+      gain: "Speed",
+      on: false,
+      cmd: "echo disabled > /sys/class/thermal/thermal_zone*/mode",
+      icon: ICON.gauge,
+    },
   ];
 
   const PERF = [
