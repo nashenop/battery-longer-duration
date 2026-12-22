@@ -10,9 +10,10 @@ if [ "$API" -lt 33 ]; then
 fi
 
 ui_print "- Installing Battery Longer Duration"
-ui_print "- v1.3.12: the module changes nothing at boot"
-ui_print "- One-time cleanup puts old switch values and removed apps back to stock"
-ui_print "- Switches only run when you tap them; they do not run at boot"
+ui_print "- v1.3.13: the safe optimizer runs at boot after the phone starts"
+ui_print "- It turns off background scanning and removes unused preinstalled extras"
+ui_print "- CPU, RAM, storage and animations stay stock; manual switches run only when tapped"
+ui_print "- The first boot from an older version puts old slow values back to stock once"
 ui_print "- Web UI: open it from your root manager (WebUI X, MMRL or KernelSU)"
 
 # Clean leftovers from old versions that had the camera tweak.

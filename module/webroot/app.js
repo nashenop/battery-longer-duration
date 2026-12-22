@@ -39,10 +39,10 @@
     );
   }
 
-  // Automatic system optimization. Always on; these rows have no switch.
+  // Automatic system optimization. Runs at boot; these rows have no switch.
   // Each key matches one line of "optimize.sh status".
   const AUTO_META = [
-    { key: "scan", title: "Background scanning off", sub: "Optional. Runs only when you tap Apply now. Wi-Fi and Bluetooth then do not scan for nearby networks or devices while idle." },
+    { key: "scan", title: "Background scanning off", sub: "Runs at boot. Wi-Fi and Bluetooth do not scan for nearby networks or devices while idle." },
     { key: "wifiscan", title: "Wi-Fi and nearby scan off", sub: "Turns off the Wi-Fi wake-up scan and nearby device scanning, so the radios sleep more. Wi-Fi speed and notifications stay normal." },
   ];
 
