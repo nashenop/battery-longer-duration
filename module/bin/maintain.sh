@@ -1,7 +1,7 @@
 #!/system/bin/sh
-# Battery Longer Duration - weekly light maintenance.
+# Battery Longer Duration - light maintenance every 3 days.
 # Usage: maintain.sh run | force | status
-# run waits a few minutes after boot, then does the maintenance once a week:
+# run waits a few minutes after boot, then does the maintenance every 3 days:
 # compile apps with their profiles, free app caches and trim the storage.
 # These are standard Android jobs. They keep the system light and apps fast.
 # The last line starts with OK or ERR.
@@ -12,7 +12,7 @@ export PATH
 DATA=${BLD_DATA:-/data/adb/battery_longer_duration}
 STAMP="$DATA/maintain.stamp"
 LOG="$DATA/tweaks.log"
-INTERVAL=604800
+INTERVAL=259200
 # Seconds to wait after boot before the job starts. Set 0 to run at once.
 DELAY=${BLD_MAINT_DELAY:-300}
 

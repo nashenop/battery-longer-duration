@@ -13,7 +13,7 @@ uninstall.sh           reverts the optimizer, debloat and every saved tweak, the
 bin/tweaks.sh          controller: on <id> | off <id> | list | reset | apply-all | revert-all | status
 bin/optimize.sh        automatic system optimizer: apply | revert | status (no switches)
 bin/debloat.sh         automatic debloat: apply | revert | status (no switches)
-bin/maintain.sh        weekly light maintenance: run | force | status (no switches)
+bin/maintain.sh        light maintenance every 3 days: run | force | status (no switches)
 webroot/index.html     WebView UI page (plus styles.css and app.js)
 ```
 
@@ -21,7 +21,7 @@ State is kept in `/data/adb/battery_longer_duration/state.conf`. Logs go to `twe
 
 ## Install
 
-1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.6.zip`.
+1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.7.zip`.
 2. Flash the zip in the Magisk app (or KernelSU / APatch) and reboot.
 3. Open the Web UI from your root manager. Magisk itself has no WebView, so use one of these:
    - the WebUI X or MMRL app (they open `webroot/` of any installed module),
@@ -34,15 +34,16 @@ The UI talks to root through `window.ksu.exec()`, which those managers inject. W
 The module optimizes the system by itself. `bin/optimize.sh apply` runs at every boot from `service.sh`, and it needs no switch. **v1.3.5** cuts the automatic tuning down to the safe items that do not slow the phone. It turns off background scanning and tunes the CPU ramp and the storage queue.
 
 - Android runtime: `wifi_scan_always_enabled` = 0, `ble_scan_always_enabled` = 0, `wifi_wakeup_enabled` = 0, `nearby_scanning_enabled` = 0 and `nearby_scanning_permission_allowed` = 0 (no background, wake-up or nearby scanning, so the radios sleep more). Wi-Fi speed, mobile data, notifications and app caching stay stock.
+- Animations (new in v1.3.7): `window_animation_scale`, `transition_animation_scale` and `animator_duration_scale` = 0.5 instead of 1.0. The phone feels faster and the screen uses less CPU. The animations still play, and stock 1x comes back with revert.
 - CPU scheduler: `schedutil/up_rate_limit_us` = 500 and `down_rate_limit_us` = 2000 when the kernel has them. Fast ramp-up on touch, and the frequency steps down 2 ms after the work ends, so there is no lag and no needless frequency jump.
 - Storage queue: the stock scheduler, queue depth and CPU affinity stay, with `read_ahead_kb` 256, `iostats` 0 and `add_random` 0 for the internal storage. loop, ram and zram devices are skipped.
 - Not tuned any more: cached app freezer, app standby, auto-restriction, adaptive battery, mobile data off with Wi-Fi, Wi-Fi power save, short Doze timers (`device_idle_constants`), Samsung CPU boost settings, the cached app pool (`max_cached_processes`), kernel VM values (`swappiness`, `page-cluster`, dirty writeback, `watermark_scale_factor`, `printk`, `sched_autogroup_enabled`, `sched_boost`, `watermark_boost_factor`, `compaction_proactiveness`, `timer_migration`, `sched_migration_cost_ns`), the GPU idle timer and Adreno idler, and the TCP congestion control.
 
-### Weekly light maintenance (v1.3.6)
+### Light maintenance every 3 days (v1.3.6, faster in v1.3.7)
 
-`bin/maintain.sh run` starts from `service.sh` in the background, waits 5 minutes after boot and runs only once every 7 days (it saves the last run time in `/data/adb/battery_longer_duration/maintain.stamp`). It runs three standard Android jobs: `cmd package bg-dexopt-job` (compiles apps with their usage profiles, so they start faster and use less CPU), `pm trim-caches` (frees app cache files) and `sm fstrim` (trims free storage blocks so eMMC writes stay fast). It needs no switch and no revert. The UI card has a 5th item for it.
+`bin/maintain.sh run` starts from `service.sh` in the background, waits 5 minutes after boot and runs every 3 days (it saves the last run time in `/data/adb/battery_longer_duration/maintain.stamp`). It runs three standard Android jobs: `cmd package bg-dexopt-job` (compiles apps with their usage profiles, so they start faster and use less CPU), `pm trim-caches` (frees app cache files) and `sm fstrim` (trims free storage blocks so eMMC writes stay fast). It needs no switch and no revert. The UI card shows it as an item.
 
-Every old value is saved once in `/data/adb/battery_longer_duration/auto.orig/` and `optimize.sh revert` puts all of them back (the installer calls it on removal). A value that the phone does not have is skipped. The Web UI has an **Automatic system optimization** card with no switches: it shows each of the 5 items as active or not and has an **Apply now** button that runs `optimize.sh apply` again. v1.3.2 removed the camera tweak. v1.3.3 added the Snapdragon 680 auto tuning. Some users found the phone slower after v1.3.3, so v1.3.4 put the CPU boost, cached app pool, storage scheduler and boost kernel values back to stock. Other users found the phone slower since v1.3.0, so **v1.3.5** puts every remaining automatic value back to stock too (app freezer, standby, auto-restriction, adaptive battery, Doze timers, mobile data off with Wi-Fi, Wi-Fi power save, kernel VM, GPU sleep, TCP). The old saved values are restored and removed from `auto.orig` at the next boot or Apply now, so no reinstall is needed. The automatic baseline is applied again at the next boot.
+Every old value is saved once in `/data/adb/battery_longer_duration/auto.orig/` and `optimize.sh revert` puts all of them back (the installer calls it on removal). A value that the phone does not have is skipped. The Web UI has an **Automatic system optimization** card with no switches: it shows each of the 6 items as active or not and has an **Apply now** button that runs `optimize.sh apply` again. **v1.3.7** adds the half-speed animations item to the automatic optimizer. v1.3.2 removed the camera tweak. v1.3.3 added the Snapdragon 680 auto tuning. Some users found the phone slower after v1.3.3, so v1.3.4 put the CPU boost, cached app pool, storage scheduler and boost kernel values back to stock. Other users found the phone slower since v1.3.0, so **v1.3.5** puts every remaining automatic value back to stock too (app freezer, standby, auto-restriction, adaptive battery, Doze timers, mobile data off with Wi-Fi, Wi-Fi power save, kernel VM, GPU sleep, TCP). The old saved values are restored and removed from `auto.orig` at the next boot or Apply now, so no reinstall is needed. The automatic baseline is applied again at the next boot.
 
 ## Default switches (v1.3.6)
 
@@ -56,7 +57,8 @@ The **Reset** button in the UI turns on only Dark mode and Adaptive brightness. 
 - Samsung extras: Samsung Free (`com.samsung.android.app.spage`), Bixby Voice / wake word / service / Vision (`com.samsung.android.bixby.agent`, `.wakeup`, `.service`, `com.samsung.android.bixbyvision.framework`, `com.samsung.android.visionintelligence`), Samsung Tips (`com.samsung.android.app.tips`), Samsung Members (`com.samsung.android.voc`), My Galaxy (`com.mygalaxy`), Knox analytics uploader (`com.samsung.android.knox.analytics.uploader`), Samsung Shop (`com.samsung.ecomm.global`), Galaxy Wearable stub (`com.samsung.android.app.watchmanagerstub`), carrier Chrome bookmarks (`com.sec.android.app.chromecustomizations`), preloaded OneDrive (`com.microsoft.skydrive`).
 - New in v1.3.6, Samsung background extras: AR Zone / Emoji / stickers (`com.samsung.android.arzone`, `.aremoji`, `.aremojieditor`, `.stickercenter`), SmartThings (`com.samsung.android.oneconnect`), Game Launcher / Game Booster / Game Optimizing Service (`com.samsung.android.game.gamehome`, `.gametools`, `.gos`), Customization Service (`com.samsung.android.rubin.app`), Beacon manager (`com.samsung.android.beaconmanager`).
 - New in v1.3.6, Google background extras: Google feedback (`com.google.android.feedback`), one-time setup (`com.google.android.onetimeinitializer`), partner setup (`com.google.android.partnersetup`), preloaded Google TV / Play Movies (`com.google.android.videos`).
-- Disabled (not removed): Samsung DQA error reports (`com.samsung.android.dqagent`).
+- New in v1.3.7: Smart Switch helper (`com.samsung.android.smartswitchassistant`), SmartThings geofence (`com.samsung.android.ipsgeofence`) and Digital Wellbeing (`com.google.android.apps.wellbeing`).
+- Disabled (not removed): Samsung DQA error reports (`com.samsung.android.dqagent`), Samsung diagnostics (`com.sec.android.diagmonagent`) and the McAfee device security scan (`com.samsung.android.sm.devicesecurity`). Samsung diagnostics and the security scan are new in v1.3.7.
 
 Calls, SMS, mobile data, IMS/VoLTE, camera, fingerprint, Galaxy Store, Play Store, One UI Home, Samsung Keyboard, Device care and the Samsung/Google accounts are never touched. Apps you installed from the Play Store are not in the list. Every change is saved in `/data/adb/battery_longer_duration/debloat.done`. **Restore all** in the UI (or `bin/debloat.sh revert`, or removing the module) runs `cmd package install-existing --user 0` for removed apps and `pm enable` for disabled ones. Apps that the phone does not have are skipped. The UI has an **Automatic debloat** card that lists each package and whether it is done.
 
@@ -94,6 +96,7 @@ Each switch runs one command. If a command fails on your phone (for example the 
 - zram size, `min_free_kbytes` and RAM Plus are left alone on purpose: wrong values can cause app kills, stutter or boot problems.
 - A Magisk module cannot recreate One UI 5.1 firmware, the kernel or the modem. It tunes settings and kernel values that already exist on the phone.
 - The battery time numbers in the UI are rough estimates, not measurements. The automatic optimizer and debloat add a rough +2h 30m to the estimate.
+- Digital Wellbeing is removed for user 0 in v1.3.7. Screen-time limits stop working until you restore it with **Restore all**. Smart Switch still works when opened; only its background helper is removed.
 
 ## Test locally (no phone)
 

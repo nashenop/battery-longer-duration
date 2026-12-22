@@ -11,8 +11,9 @@ fi
 
 ui_print "- Installing Battery Longer Duration"
 ui_print "- Automatic system optimization runs at every boot"
+ui_print "- Animations run at half speed for a faster feel"
 ui_print "- Automatic debloat runs at every boot and is reversible"
-ui_print "- Weekly maintenance keeps apps compiled and storage fast"
+ui_print "- Maintenance every 3 days keeps apps compiled and storage fast"
 ui_print "- Slow values from old versions are set back to stock at boot"
 # v1.3.6: turn off every switch that is not a safe default (dark, bright).
 # Old switches such as power saver, CPU cap, low RAM, Doze timers, Google

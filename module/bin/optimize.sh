@@ -188,6 +188,13 @@ apply_auto() {
   set_keep system nearby_scanning_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   set_keep system nearby_scanning_permission_allowed 0 >/dev/null 2>&1 && ok=$((ok + 1))
 
+  # Short, smooth animation scales: the phone feels faster and the UI wakes
+  # the CPU for less time. 0.5 keeps the animations, so the phone still looks
+  # normal. Stock is 1.0 and comes back with revert.
+  set_keep global window_animation_scale 0.5 >/dev/null 2>&1 && ok=$((ok + 1))
+  set_keep global transition_animation_scale 0.5 >/dev/null 2>&1 && ok=$((ok + 1))
+  set_keep global animator_duration_scale 0.5 >/dev/null 2>&1 && ok=$((ok + 1))
+
   # CPU scheduler: schedutil picks the frequency. A short up delay gives a
   # fast response on touch. The down delay of 2 ms drops the frequency soon
   # after the work ends, so the phone stays cool without feeling slow.
@@ -306,9 +313,13 @@ status_auto() {
   a=$(sget system nearby_scanning_enabled)
   b=$(sget system nearby_scanning_permission_allowed)
   if [ "$v" = 0 ] && [ "$a" = 0 ] && [ "$b" = 0 ]; then echo "wifiscan=1"; else echo "wifiscan=0"; fi
+  w=$(sget global window_animation_scale)
+  t=$(sget global transition_animation_scale)
+  d=$(sget global animator_duration_scale)
+  if [ "$w" = 0.5 ] && [ "$t" = 0.5 ] && [ "$d" = 0.5 ]; then echo "anim=1"; else echo "anim=0"; fi
   [ -f "$ORIG/schedutil.orig" ] && echo "schedutil=1" || echo "schedutil=0"
   [ -f "$ORIG/io.orig" ] && echo "io=1" || echo "io=0"
-  # Weekly maintenance: 1 when it ran in the last 8 days.
+  # Background maintenance: 1 when it ran in the last 4 days.
   stamp="$DATA/maintain.stamp"
   m=0
   now=$(date +%s 2>/dev/null)
@@ -316,7 +327,7 @@ status_auto() {
   [ -f "$stamp" ] && last=$(cat "$stamp" 2>/dev/null)
   case "$now" in ''|*[!0-9]*) now="" ;; esac
   case "$last" in ''|*[!0-9]*) last="" ;; esac
-  if [ -n "$now" ] && [ -n "$last" ] && [ $((now - last)) -ge 0 ] && [ $((now - last)) -lt 691200 ]; then
+  if [ -n "$now" ] && [ -n "$last" ] && [ $((now - last)) -ge 0 ] && [ $((now - last)) -lt 345600 ]; then
     m=1
   fi
   echo "maint=$m"
