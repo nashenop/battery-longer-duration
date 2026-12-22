@@ -16,5 +16,5 @@ sleep 20
 "$MODDIR/bin/debloat.sh" apply
 "$MODDIR/bin/tweaks.sh" apply-all
 
-# Light maintenance every 3 days in the background (app compile, cache trim, storage trim).
+# Light maintenance every 3 days in the background (storage trim only).
 nohup sh "$MODDIR/bin/maintain.sh" run >/dev/null 2>&1 &

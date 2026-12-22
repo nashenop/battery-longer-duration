@@ -1,9 +1,9 @@
 #!/system/bin/sh
 # Battery Longer Duration - light maintenance every 3 days.
 # Usage: maintain.sh run | force | status
-# run waits a few minutes after boot, then does the maintenance every 3 days:
-# compile apps with their profiles, free app caches and trim the storage.
-# These are standard Android jobs. They keep the system light and apps fast.
+# run waits a few minutes after boot, then trims the storage every 3 days.
+# The heavy jobs (app compile, cache wipe) are gone: they made the phone
+# slow while they ran. Use the manual switches in the UI for those.
 # The last line starts with OK or ERR.
 
 PATH=/system/bin:/system/xbin:/vendor/bin:/sbin:$PATH
@@ -36,10 +36,6 @@ run_maint() {
   case "$now" in ''|*[!0-9]*) now=0 ;; esac
   echo "$now" > "$STAMP" 2>/dev/null
   ok=0
-  # Compile apps with their usage profiles, so they start faster and use less CPU.
-  cmd package bg-dexopt-job >/dev/null 2>&1 && ok=$((ok + 1))
-  # Free app cache files. Apps rebuild them when needed.
-  pm trim-caches 999999999999 >/dev/null 2>&1 && ok=$((ok + 1))
   # Trim free storage blocks so writes stay fast on eMMC.
   sm fstrim >/dev/null 2>&1 && ok=$((ok + 1))
   log "maintain done ($ok jobs)"

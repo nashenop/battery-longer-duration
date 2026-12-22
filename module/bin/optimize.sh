@@ -1,10 +1,10 @@
 #!/system/bin/sh
 # Battery Longer Duration - automatic system optimizer.
 # Usage: optimize.sh apply | revert | status
-# Runs at boot with no switches. It tunes kernel, storage, memory, GPU,
-# network and Android runtime values that lower idle power and RAM pressure
-# without turning off apps, notifications or CPU speed. Old values are saved
-# in $DATA/auto.orig and put back by revert. The last line starts with OK or ERR.
+# Runs at boot with no switches. It turns off background radio scanning so
+# the radios sleep more. CPU speed and storage stay at stock values.
+# Old values are saved in $DATA/auto.orig and put back by revert.
+# The last line starts with OK or ERR.
 
 PATH=/system/bin:/system/xbin:/vendor/bin:/sbin:$PATH
 export PATH
@@ -171,10 +171,13 @@ apply_auto() {
   fi
   # Kernel memory, log and boost values go back to stock.
   restore_old "$ORIG/sysctl.orig" '*'
-  # Storage: stock scheduler and stock queue depth and affinity.
+  # Storage: stock scheduler, queue depth, affinity and read-ahead.
   restore_old "$ORIG/scheduler.orig" '*'
-  restore_old "$ORIG/io.orig" '*/queue/rq_affinity'
-  restore_old "$ORIG/io.orig" '*/queue/nr_requests'
+  restore_old "$ORIG/io.orig" '*'
+  # v1.3.9: the CPU ramp limits are gone. Some phones felt laggy with them.
+  # Put the stock values back.
+  restore_old "$ORIG/schedutil.orig" '*'
+  rm -f "$ORIG/schedutil.orig" "$ORIG/io.orig" 2>/dev/null
   # GPU wake values: the stock GPU sleep makes scrolling smooth.
   restore_old "$ORIG/gpu.orig" '*'
   # Network: stock congestion control (cubic) on this phone.
@@ -193,33 +196,6 @@ apply_auto() {
   set_keep system nearby_scanning_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   set_keep system nearby_scanning_permission_allowed 0 >/dev/null 2>&1 && ok=$((ok + 1))
 
-
-  # CPU scheduler: schedutil picks the frequency. A short up delay gives a
-  # fast response on touch. The down delay of 2 ms drops the frequency soon
-  # after the work ends, so the phone stays cool without feeling slow.
-  for f in /sys/devices/system/cpu/cpufreq/policy*/schedutil/up_rate_limit_us; do
-    [ -f "$f" ] || continue
-    updir=${f%/*}
-    up=500
-    down=2000
-    write_keep schedutil.orig "$f" "$up" && ok=$((ok + 1))
-    d=$updir/down_rate_limit_us
-    [ -f "$d" ] && write_keep schedutil.orig "$d" "$down" && ok=$((ok + 1))
-  done
-
-  # Storage queue: keep the stock scheduler, 256 KB read-ahead, no I/O
-  # statistics or random entropy. Queue depth and CPU affinity stay stock.
-  for f in /sys/block/*/queue/scheduler; do
-    [ -f "$f" ] || continue
-    dev=$(basename "$(dirname "$(dirname "$f")")")
-    case "$dev" in loop*|ram*|zram*) continue ;; esac
-    q=${f%/*}
-    for kv in read_ahead_kb=256 iostats=0 add_random=0; do
-      k=${kv%%=*}
-      v=${kv#*=}
-      write_keep io.orig "$q/$k" "$v" && ok=$((ok + 1))
-    done
-  done
 
   log "auto apply done ($ok items)"
   if [ "$ok" -gt 0 ]; then
@@ -312,8 +288,6 @@ status_auto() {
   a=$(sget system nearby_scanning_enabled)
   b=$(sget system nearby_scanning_permission_allowed)
   if [ "$v" = 0 ] && [ "$a" = 0 ] && [ "$b" = 0 ]; then echo "wifiscan=1"; else echo "wifiscan=0"; fi
-  [ -f "$ORIG/schedutil.orig" ] && echo "schedutil=1" || echo "schedutil=0"
-  [ -f "$ORIG/io.orig" ] && echo "io=1" || echo "io=0"
   # Background maintenance: 1 when it ran in the last 4 days.
   stamp="$DATA/maintain.stamp"
   m=0
