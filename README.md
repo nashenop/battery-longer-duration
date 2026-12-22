@@ -7,8 +7,8 @@ A Magisk / KernelSU / APatch module that gives One UI 5.1 users a battery and RA
 ```
 module.prop            module info (id: battery_longer_duration)
 customize.sh           installer (needs Android 13+)
-service.sh             runs the automatic optimizer, debloat and saved tweaks at each boot
-action.sh              action button: run the optimizer, debloat, saved tweaks and print state
+service.sh             v1.3.12: one-time restore to stock; does nothing after that
+action.sh              action button: apply the switches you turned on and print state
 uninstall.sh           reverts the optimizer, debloat and every saved tweak, then removes the state folder
 bin/tweaks.sh          controller: on <id> | off <id> | list | reset | apply-all | revert-all | status
 bin/optimize.sh        automatic system optimizer: apply | revert | status (no switches)
@@ -21,7 +21,7 @@ State is kept in `/data/adb/battery_longer_duration/state.conf`. Logs go to `twe
 
 ## Install
 
-1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.11.zip`.
+1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.12.zip`.
 2. Flash the zip in the Magisk app (or KernelSU / APatch) and reboot.
 3. Open the Web UI from your root manager. Magisk itself has no WebView, so use one of these:
    - the WebUI X or MMRL app (they open `webroot/` of any installed module),
@@ -29,7 +29,17 @@ State is kept in `/data/adb/battery_longer_duration/state.conf`. Logs go to `twe
 
 The UI talks to root through `window.ksu.exec()`, which those managers inject. Without it, the page still opens in a normal browser in preview mode: switches only change the estimate and no command runs.
 
-## Automatic system optimization (v1.3.0)
+## Off at boot since v1.3.12
+
+v1.3.12 makes the module change nothing at boot. If the phone lags with the module, this update removes the cause. On the first boot after the update, `service.sh` runs one time only:
+
+1. `tweaks.sh revert-all`: turns off every saved switch and puts old values back.
+2. `optimize.sh revert`: puts old automatic settings (scan off and other old values) back to stock.
+3. `debloat.sh revert`: brings back every app that older versions removed or disabled.
+
+It then writes `/data/adb/battery_longer_duration/reset_v1312.done`. On later boots `service.sh` exits at once. Switches run only when you tap them in the UI and do not run again at boot. The optional optimization and debloat buttons still exist if you want them; the module does nothing on its own.
+
+## Automatic system optimization (v1.3.0, optional since v1.3.12)
 
 The module optimizes the system by itself. `bin/optimize.sh apply` runs at every boot from `service.sh`, and it needs no switch. **v1.3.5** cut the automatic tuning down to items that do not slow the phone. **v1.3.9** removes the CPU ramp and storage queue tuning too, because some phones felt laggy with them. Only background scanning off stays.
 
@@ -43,11 +53,11 @@ The module optimizes the system by itself. `bin/optimize.sh apply` runs at every
 
 `bin/maintain.sh` still exists for manual use (`force`/`status`), but **v1.3.11** stops `service.sh` from running it in the background every 3 days. `sm fstrim` could make the phone slow while it ran. Use the manual **Trim the storage** switch when you want it. **v1.3.9** already removed `cmd package bg-dexopt-job` (heavy app compile) and `pm trim-caches` (wipes app caches) from that job. The manual switches **Run the app compile job** and **Free app caches** in the UI still exist.
 
-Every old value is saved once in `/data/adb/battery_longer_duration/auto.orig/` and `optimize.sh revert` puts all of them back (the installer calls it on removal). A value that the phone does not have is skipped. The Web UI has an **Automatic system optimization** card with no switches: it shows each of the 2 items as active or not and has an **Apply now** button that runs `optimize.sh apply` again. **v1.3.11** turns off every manual switch except `dark` and `bright` one time at the first boot (marker `/data/adb/battery_longer_duration/reset_v1311.done`), so old slow switches from older versions stop coming back. It also removes the automatic storage trim. If lag continues after v1.3.11, remove the module; it then does nothing. **v1.3.7** added the half-speed animations item; **v1.3.8** removes it, and the stock animation speed comes back at the next boot or Apply now. v1.3.2 removed the camera tweak. v1.3.3 added the Snapdragon 680 auto tuning. Some users found the phone slower after v1.3.3, so v1.3.4 put the CPU boost, cached app pool, storage scheduler and boost kernel values back to stock. Other users found the phone slower since v1.3.0, so **v1.3.5** puts every remaining automatic value back to stock too (app freezer, standby, auto-restriction, adaptive battery, Doze timers, mobile data off with Wi-Fi, Wi-Fi power save, kernel VM, GPU sleep, TCP). **v1.3.9** puts the CPU ramp limits and the storage queue values back to stock and removes the heavy maintenance jobs. The old saved values are restored and removed from `auto.orig` at the next boot or Apply now, so no reinstall is needed. The automatic baseline is applied again at the next boot.
+Every old value is saved once in `/data/adb/battery_longer_duration/auto.orig/` and `optimize.sh revert` puts all of them back (v1.3.12 calls it once at first boot, and removal calls it too). A value that the phone does not have is skipped. The Web UI has an **Automatic system optimization** card with no switches: it shows each of the 2 items as active or not and has an **Apply now** button that runs `optimize.sh apply` again. **v1.3.11** turns off every manual switch except `dark` and `bright` one time at the first boot (marker `/data/adb/battery_longer_duration/reset_v1311.done`), so old slow switches from older versions stop coming back. It also removes the automatic storage trim. If lag continues after v1.3.11, remove the module; it then does nothing. **v1.3.7** added the half-speed animations item; **v1.3.8** removes it, and the stock animation speed comes back at the next boot or Apply now. v1.3.2 removed the camera tweak. v1.3.3 added the Snapdragon 680 auto tuning. Some users found the phone slower after v1.3.3, so v1.3.4 put the CPU boost, cached app pool, storage scheduler and boost kernel values back to stock. Other users found the phone slower since v1.3.0, so **v1.3.5** puts every remaining automatic value back to stock too (app freezer, standby, auto-restriction, adaptive battery, Doze timers, mobile data off with Wi-Fi, Wi-Fi power save, kernel VM, GPU sleep, TCP). **v1.3.9** puts the CPU ramp limits and the storage queue values back to stock and removes the heavy maintenance jobs. The old saved values are restored and removed from `auto.orig` at the next boot or Apply now, so no reinstall is needed. The automatic baseline is applied again at the next boot.
 
-## Default switches (v1.3.6)
+## Default switches (v1.3.12)
 
-The **Reset** button in the UI turns on only Dark mode and Adaptive brightness. Older versions also turned on Power saving mode (`low_power`), App standby and Adaptive battery by default; that made the phone slower, so they are off now. **v1.3.6** turns off every old switch once when you update, except Dark mode and Adaptive brightness: that includes `power`, `adaptive`, `sleep`, `governor`, `prime`, `cpucap`, `lowram`, `hz60`, `res`, `nospeed`, `freezer`, `doze`, `gmsbg`, `deepsleep`, `gmsdoze`, `datasaver`, `dataon`, `wifisave`, `lmk`, `anim`, `noanim` and the rest. Before this, saved switches were applied again at every boot after the optimizer, so old slow settings came back. You can turn any of them back on in the UI.
+All switches are off by default, and none run at boot. The **Reset** button in the UI turns every switch off and puts old values back. v1.3.12 turns off every old switch once at the first boot after the update (including Dark mode and Adaptive brightness) and puts the stock values back. You can turn any of them on in the UI; they then run once, when you tap them.
 
 ## Automatic debloat (v1.3.0)
 

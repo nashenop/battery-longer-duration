@@ -15,7 +15,7 @@ LOG="$DATA/tweaks.log"
 MODDIR=${BLD_MODDIR:-$(cd "${0%/*}/.." 2>/dev/null && pwd)}
 
 ALL_IDS="power adaptive sleep dark bright anim hz60 res debloat dexopt lowram scan writeback governor prime dqa cpucap noanim gpu swappiness readahead compile a23big hz90 iosched cache tcp ffspeed ffsmooth ffbattery doze screenoff freezer gmsbg dataon battprotect nospeed wifisave gmsdoze deepsleep datasaver trim lmk netbuff cachetrim thermal"
-DEFAULT_ON="dark bright"
+DEFAULT_ON=""
 BLOAT="com.samsung.android.bixby.agent com.samsung.android.bixby.wakeup com.samsung.android.app.spage"
 DQA="com.samsung.android.dqagent"
 
@@ -866,6 +866,7 @@ case "$1" in
     for id in $ALL_IDS; do
       if [ "$(get_state "$id")" = "on" ]; then
         apply_smart "$id" off || log "revert $id FAILED"
+        set_state "$id" off
       fi
     done
     echo "OK revert-all"

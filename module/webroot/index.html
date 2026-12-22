@@ -70,8 +70,8 @@
 
     <section class="card auto-card" aria-labelledby="autoTitle">
       <div class="card-head">
-        <h2 id="autoTitle">Automatic system optimization <span class="badge auto">AUTO</span></h2>
-        <p>Always on. At every boot the module turns off background Wi-Fi and Bluetooth scanning only. It does not trim storage by itself, and it does not tune CPU speed, storage reads, app caching, Doze, GPU sleep, memory or network control, so the phone stays fast. The first boot after the v1.3.11 update also turns off every old switch except dark mode and adaptive brightness, so old slow tweaks stop coming back. It does not turn off notifications or CPU speed, and it needs no switch. The old values come back when you remove the module.</p>
+        <h2 id="autoTitle">System optimization (optional) <span class="badge auto">OPTIONAL</span></h2>
+        <p>Off by default. v1.3.12 makes the module change nothing at boot. The first boot after the update puts old switch values, automatic scan settings and removed apps back to stock once. Tap Apply now only if you want to turn off background Wi-Fi and Bluetooth scanning. It does not touch CPU speed, storage, app caching, Doze, GPU or memory. The old values come back when you remove the module.</p>
       </div>
       <ul class="auto-list" id="autoList"></ul>
       <div class="auto-foot">
@@ -82,8 +82,8 @@
 
     <section class="card debloat-card" aria-labelledby="debloatTitle">
       <div class="card-head">
-        <h2 id="debloatTitle">Automatic debloat <span class="badge auto">AUTO</span></h2>
-        <p>Always on. At every boot the module removes safe preinstalled apps for your user: ads, marketing, diagnostics, Bixby, AR, SmartThings, Game Launcher, Digital Wellbeing and other unused Samsung and Google extras. It also disables three diagnostic services. Fewer background services mean less RAM and CPU use. Calls, SMS, mobile data, camera, fingerprint, Galaxy Store, Play Store, One UI Home and Samsung Keyboard stay. Tap Restore all or remove the module to bring every app back.</p>
+        <h2 id="debloatTitle">Remove preinstalled apps (optional) <span class="badge auto">OPTIONAL</span></h2>
+        <p>Off by default. v1.3.12 no longer removes apps at boot, and the first boot after the update brings back every app that older versions removed. Tap Apply now only if you want to remove ads, marketing, diagnostics, Bixby, AR, SmartThings, Game Launcher, Digital Wellbeing and other unused Samsung and Google extras for your user. It also disables three diagnostic services. Calls, SMS, mobile data, camera, fingerprint, Galaxy Store, Play Store, One UI Home and Samsung Keyboard stay. Tap Restore all or remove the module to bring every app back.</p>
       </div>
       <ul class="auto-list" id="debloatList"></ul>
       <div class="auto-foot">
@@ -104,7 +104,7 @@
     <section class="card root-card" aria-labelledby="rootTitle">
       <div class="card-head">
         <h2 id="rootTitle">Root tweaks <span class="badge">ROOT</span></h2>
-        <p>These need root. Saved tweaks run again at boot from service.sh. Tap a command to copy it.</p>
+        <p>These need root. Switches run when you tap them and do not run at boot. Tap a command to copy it.</p>
       </div>
       <ul class="options" id="rootOptions"></ul>
     </section>
