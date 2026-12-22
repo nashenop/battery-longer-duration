@@ -12,9 +12,8 @@ done
 sleep 20
 
 # Automatic system optimization and debloat run first, with no switches.
+# v1.3.11: no background storage trim at boot. It could slow the phone while
+# it ran. Use the manual "Trim the storage" switch when you want it.
 "$MODDIR/bin/optimize.sh" apply
 "$MODDIR/bin/debloat.sh" apply
 "$MODDIR/bin/tweaks.sh" apply-all
-
-# Light maintenance every 3 days in the background (storage trim only).
-nohup sh "$MODDIR/bin/maintain.sh" run >/dev/null 2>&1 &

@@ -133,6 +133,19 @@ apply_auto() {
   mkdir -p "$ORIG" 2>/dev/null
   ok=0
 
+  # v1.3.11: one-time cleanup. Older versions left manual switches on that
+  # took speed away (half animations, CPU cap, conservative governor, Low RAM,
+  # app freezer and more), and apply-all put them back each boot. Reset every
+  # switch to the default once: only dark mode and adaptive brightness stay.
+  rflag="$DATA/reset_v1311.done"
+  if [ ! -f "$rflag" ]; then
+    bdir=${0%/*}
+    [ -f "$bdir/tweaks.sh" ] && sh "$bdir/tweaks.sh" reset >/dev/null 2>&1
+    mkdir -p "$DATA" 2>/dev/null
+    : > "$rflag"
+    log "one-time reset of old switches"
+  fi
+
   # Undo slow values from every older version (v1.3.4 and below).
   # Stock app caching, stock Doze, stock CPU boost, stock GPU wake, stock
   # network control and stock memory values make the phone fast again.
@@ -288,18 +301,6 @@ status_auto() {
   a=$(sget system nearby_scanning_enabled)
   b=$(sget system nearby_scanning_permission_allowed)
   if [ "$v" = 0 ] && [ "$a" = 0 ] && [ "$b" = 0 ]; then echo "wifiscan=1"; else echo "wifiscan=0"; fi
-  # Background maintenance: 1 when it ran in the last 4 days.
-  stamp="$DATA/maintain.stamp"
-  m=0
-  now=$(date +%s 2>/dev/null)
-  last=""
-  [ -f "$stamp" ] && last=$(cat "$stamp" 2>/dev/null)
-  case "$now" in ''|*[!0-9]*) now="" ;; esac
-  case "$last" in ''|*[!0-9]*) last="" ;; esac
-  if [ -n "$now" ] && [ -n "$last" ] && [ $((now - last)) -ge 0 ] && [ $((now - last)) -lt 345600 ]; then
-    m=1
-  fi
-  echo "maint=$m"
   echo "OK auto status"
 }
 

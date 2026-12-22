@@ -44,7 +44,6 @@
   const AUTO_META = [
     { key: "scan", title: "Background scanning off", sub: "Wi-Fi and Bluetooth do not scan for nearby networks or devices while idle." },
     { key: "wifiscan", title: "Wi-Fi and nearby scan off", sub: "Turns off the Wi-Fi wake-up scan and nearby device scanning, so the radios sleep more. Wi-Fi speed and notifications stay normal." },
-    { key: "maint", title: "Light storage trim every 3 days", sub: "5 minutes after boot, every 3 days, it trims the storage in the background. No app compile or cache wipe runs by itself. CPU speed and storage settings stay at stock values." },
   ];
 
   // Packages that bin/debloat.sh removes or disables. Keep in sync with the script.
