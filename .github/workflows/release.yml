@@ -26,14 +26,14 @@ jobs:
           set -e
           cat .release/p* | tr -d '\n\r ' | base64 -d > /tmp/change.patch.gz
           gunzip -c /tmp/change.patch.gz > /tmp/change.patch
-          echo "31ded7f7fb3c43c8e0502dcf20b848399dad1fe572d7ecdb5a8b9317978e3695  /tmp/change.patch" | sha256sum -c -
+          echo "8588170efd0c326b1422e77699a781c2f6970101b7619dfe0208c8515c42ed1c  /tmp/change.patch" | sha256sum -c -
           git apply /tmp/change.patch
 
       - name: Build the zip
         run: |
           set -e
           mkdir -p dist
-          python3 - dist/battery_longer_duration-v1.3.14.zip <<'PY'
+          python3 - dist/battery_longer_duration-v1.3.15.zip <<'PY'
           import os, sys, zipfile
           out = sys.argv[1]
           root = "module"
@@ -49,16 +49,16 @@ jobs:
                           z.writestr(info, f.read())
           print("built", out)
           PY
-          rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip dist/battery_longer_duration-v1.0.2.zip dist/battery_longer_duration-v1.0.3.zip dist/battery_longer_duration-v1.0.4.zip dist/battery_longer_duration-v1.0.5.zip dist/battery_longer_duration-v1.0.6.zip dist/battery_longer_duration-v1.0.7.zip dist/battery_longer_duration-v1.0.8.zip dist/battery_longer_duration-v1.0.9.zip dist/battery_longer_duration-v1.1.0.zip dist/battery_longer_duration-v1.2.0.zip dist/battery_longer_duration-v1.3.0.zip dist/battery_longer_duration-v1.3.1.zip dist/battery_longer_duration-v1.3.2.zip dist/battery_longer_duration-v1.3.3.zip dist/battery_longer_duration-v1.3.4.zip dist/battery_longer_duration-v1.3.5.zip dist/battery_longer_duration-v1.3.6.zip dist/battery_longer_duration-v1.3.7.zip dist/battery_longer_duration-v1.3.8.zip dist/battery_longer_duration-v1.3.9.zip dist/battery_longer_duration-v1.3.10.zip dist/battery_longer_duration-v1.3.11.zip dist/battery_longer_duration-v1.3.12.zip dist/battery_longer_duration-v1.3.13.zip
+          rm -f dist/battery_longer_duration-v1.0.0.zip dist/battery_longer_duration-v1.0.1.zip dist/battery_longer_duration-v1.0.2.zip dist/battery_longer_duration-v1.0.3.zip dist/battery_longer_duration-v1.0.4.zip dist/battery_longer_duration-v1.0.5.zip dist/battery_longer_duration-v1.0.6.zip dist/battery_longer_duration-v1.0.7.zip dist/battery_longer_duration-v1.0.8.zip dist/battery_longer_duration-v1.0.9.zip dist/battery_longer_duration-v1.1.0.zip dist/battery_longer_duration-v1.2.0.zip dist/battery_longer_duration-v1.3.0.zip dist/battery_longer_duration-v1.3.1.zip dist/battery_longer_duration-v1.3.2.zip dist/battery_longer_duration-v1.3.3.zip dist/battery_longer_duration-v1.3.4.zip dist/battery_longer_duration-v1.3.5.zip dist/battery_longer_duration-v1.3.6.zip dist/battery_longer_duration-v1.3.7.zip dist/battery_longer_duration-v1.3.8.zip dist/battery_longer_duration-v1.3.9.zip dist/battery_longer_duration-v1.3.10.zip dist/battery_longer_duration-v1.3.11.zip dist/battery_longer_duration-v1.3.12.zip dist/battery_longer_duration-v1.3.13.zip dist/battery_longer_duration-v1.3.14.zip
           ls -l dist
-          unzip -l dist/battery_longer_duration-v1.3.14.zip
+          unzip -l dist/battery_longer_duration-v1.3.15.zip
 
-      - name: Publish release v1.3.14
+      - name: Publish release v1.3.15
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.14
-          name: Battery Longer Duration v1.3.14
-          files: dist/battery_longer_duration-v1.3.14.zip
+          tag_name: v1.3.15
+          name: Battery Longer Duration v1.3.15
+          files: dist/battery_longer_duration-v1.3.15.zip
           overwrite_files: true
 
       - name: Commit the zip and sources, remove the parts
@@ -68,5 +68,5 @@ jobs:
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add dist module README.md
           git rm -r -q .release
-          git commit -m "Publish battery_longer_duration-v1.3.14.zip and full module sources"
+          git commit -m "Publish battery_longer_duration-v1.3.15.zip and full module sources"
           git push
