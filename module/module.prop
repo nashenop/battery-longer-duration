@@ -1,6 +1,6 @@
 id=battery_longer_duration
 name=Battery Longer Duration
-version=v1.3.14
-versionCode=27
+version=v1.3.15
+versionCode=28
 author=you
-description=One UI 5.1 battery, RAM, system, performance, debloat and floating feature tweaks with a WebView UI, tuned for the Galaxy A23 4G and its Snapdragon 680 (SM6225). Switches run real root commands when you tap them. v1.3.14: makes the system lighter by removing more unused Samsung background extras at boot (Samsung Digital Wellbeing, Samsung Cloud, Mate agent, Smart View) plus the safe optimizer (background scanning off). CPU, RAM, storage and animations stay stock. Manual switches run only when tapped. The first boot from an older version still puts old slow values back to stock once. Open the Web UI from your root manager (WebUI X, MMRL, KernelSU, APatch).
+description=One UI 5.1 battery, RAM, system, performance, debloat and floating feature tweaks with a WebView UI, tuned for the Galaxy A23 4G and its Snapdragon 680 (SM6225). Switches run real root commands when you tap them. v1.3.15: no automatic debloat (apps removed by older versions come back). It optimizes parameters instead: background scanning off, Wi-Fi suggestions off and animations 0.5. CPU, RAM, storage and animations stay stock. Manual switches run only when tapped. The first boot from an older version still puts old slow values back to stock once. Open the Web UI from your root manager (WebUI X, MMRL, KernelSU, APatch).

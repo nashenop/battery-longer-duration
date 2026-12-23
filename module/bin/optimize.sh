@@ -1,8 +1,9 @@
 #!/system/bin/sh
 # Battery Longer Duration - automatic system optimizer.
 # Usage: optimize.sh apply | revert | status
-# Runs at boot with no switches. It turns off background radio scanning so
-# the radios sleep more. CPU speed and storage stay at stock values.
+# Runs at boot with no switches. It turns off background radio scanning and
+# Wi-Fi suggestion scans, and sets the three animation scales to 0.5 so the
+# phone feels faster. CPU speed, RAM and storage stay at stock values.
 # Old values are saved in $DATA/auto.orig and put back by revert.
 # The last line starts with OK or ERR.
 
@@ -153,7 +154,7 @@ apply_auto() {
     restore_setting "$ORIG/settings.orig" "global $sk"
   done
   # v1.3.8: the half-speed animation tweak from v1.3.7 is gone. Put the
-  # stock animation speed back on phones that got it.
+  # stock animation speed back first, then v1.3.15 saves it and sets 0.5.
   for sk in window_animation_scale transition_animation_scale animator_duration_scale; do
     restore_setting "$ORIG/settings.orig" "global $sk"
   done
@@ -208,6 +209,14 @@ apply_auto() {
   set_keep global wifi_wakeup_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   set_keep system nearby_scanning_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
   set_keep system nearby_scanning_permission_allowed 0 >/dev/null 2>&1 && ok=$((ok + 1))
+  # v1.3.15: faster animations, so the phone feels quicker without slowing
+  # the CPU. The stock values come back with revert.
+  set_keep global window_animation_scale 0.5 >/dev/null 2>&1 && ok=$((ok + 1))
+  set_keep global transition_animation_scale 0.5 >/dev/null 2>&1 && ok=$((ok + 1))
+  set_keep global animator_duration_scale 0.5 >/dev/null 2>&1 && ok=$((ok + 1))
+  # No open Wi-Fi network notices or Wi-Fi suggestions, so Wi-Fi scans less.
+  set_keep global wifi_networks_available_notification_on 0 >/dev/null 2>&1 && ok=$((ok + 1))
+  set_keep global network_recommendations_enabled 0 >/dev/null 2>&1 && ok=$((ok + 1))
 
 
   log "auto apply done ($ok items)"
@@ -301,6 +310,13 @@ status_auto() {
   a=$(sget system nearby_scanning_enabled)
   b=$(sget system nearby_scanning_permission_allowed)
   if [ "$v" = 0 ] && [ "$a" = 0 ] && [ "$b" = 0 ]; then echo "wifiscan=1"; else echo "wifiscan=0"; fi
+  v=$(sget global window_animation_scale)
+  a=$(sget global transition_animation_scale)
+  b=$(sget global animator_duration_scale)
+  if [ "$v" = 0.5 ] && [ "$a" = 0.5 ] && [ "$b" = 0.5 ]; then echo "anim=1"; else echo "anim=0"; fi
+  v=$(sget global wifi_networks_available_notification_on)
+  a=$(sget global network_recommendations_enabled)
+  if [ "$v" = 0 ] && [ "$a" = 0 ]; then echo "wifinotif=1"; else echo "wifinotif=0"; fi
   echo "OK auto status"
 }
 

@@ -1,8 +1,9 @@
 #!/system/bin/sh
-# v1.3.14: the module optimizes the phone at boot again, but only with safe
-# items: background scanning off and more unused preinstalled extras removed.
-# CPU speed, RAM, storage, Doze, animations and the manual switches stay stock
-# and are never applied at boot.
+# v1.3.15: no automatic debloat. Apps removed by older versions come back
+# once, then the module only tunes safe parameters at boot: background
+# scanning off, faster animations and fewer Wi-Fi suggestion scans.
+# CPU speed, RAM, storage, Doze and the manual switches stay stock and are
+# never applied at boot.
 # If the v1.3.12 restore did not run yet, run it first (old switches, auto
 # settings and removed apps go back to stock once).
 
@@ -28,6 +29,11 @@ if [ ! -f "$FLAG" ]; then
   : > "$FLAG"
 fi
 
-# Safe automatic optimization, every boot.
+# Bring back any app that older versions removed (v1.3.13 and v1.3.14).
+# Nothing is debloated automatically any more.
+if [ -f "$DATA/debloat.done" ]; then
+  "$MODDIR/bin/debloat.sh" revert
+fi
+
+# Safe automatic parameter optimization, every boot.
 "$MODDIR/bin/optimize.sh" apply
-"$MODDIR/bin/debloat.sh" apply

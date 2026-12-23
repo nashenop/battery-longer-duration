@@ -10,8 +10,9 @@ if [ "$API" -lt 33 ]; then
 fi
 
 ui_print "- Installing Battery Longer Duration"
-ui_print "- v1.3.14: lighter system at boot (more unused Samsung extras removed)"
-ui_print "- It turns off background scanning and removes unused preinstalled extras"
+ui_print "- v1.3.15: parameter optimization at boot (no debloat)"
+ui_print "- It turns off background scanning and Wi-Fi suggestions and sets animations to 0.5"
+ui_print "- Apps removed by older versions come back once at the next boot"
 ui_print "- CPU, RAM, storage and animations stay stock; manual switches run only when tapped"
 ui_print "- The first boot from an older version puts old slow values back to stock once"
 ui_print "- Web UI: open it from your root manager (WebUI X, MMRL or KernelSU)"

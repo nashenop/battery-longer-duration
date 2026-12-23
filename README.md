@@ -7,7 +7,7 @@ A Magisk / KernelSU / APatch module that gives One UI 5.1 users a battery and RA
 ```
 module.prop            module info (id: battery_longer_duration)
 customize.sh           installer (needs Android 13+)
-service.sh             v1.3.14: runs the safe optimizer and debloat at boot (plus one-time restore from old versions)
+service.sh             v1.3.15: runs the safe parameter optimizer at boot (no debloat; restores apps removed by older versions)
 action.sh              action button: apply the switches you turned on and print state
 uninstall.sh           reverts the optimizer, debloat and every saved tweak, then removes the state folder
 bin/tweaks.sh          controller: on <id> | off <id> | list | reset | apply-all | revert-all | status
@@ -21,7 +21,7 @@ State is kept in `/data/adb/battery_longer_duration/state.conf`. Logs go to `twe
 
 ## Install
 
-1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.14.zip`.
+1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.15.zip`.
 2. Flash the zip in the Magisk app (or KernelSU / APatch) and reboot.
 3. Open the Web UI from your root manager. Magisk itself has no WebView, so use one of these:
    - the WebUI X or MMRL app (they open `webroot/` of any installed module),
@@ -31,12 +31,12 @@ The UI talks to root through `window.ksu.exec()`, which those managers inject. W
 
 ## Safe optimization at boot since v1.3.13
 
-**v1.3.14** makes the system lighter: the automatic debloat now also removes Samsung Digital Wellbeing, Samsung Cloud, the Mate agent and Smart View (they run in the background). Everything stays reversible with **Restore all**.
+**v1.3.15** removes automatic debloat. `service.sh` brings back any app that **v1.3.13** and **v1.3.14** removed (if `/data/adb/battery_longer_duration/debloat.done` exists) and does not remove apps again. The debloat card in the UI is manual only. The optimizer now tunes parameters: background scanning off, Wi-Fi suggestion notices off and animations 0.5.
 
-v1.3.13 turns the safe optimizer back on at boot. `service.sh` waits for the phone to finish booting, waits 10 more seconds, then runs:
+v1.3.13 turned the safe optimizer back on at boot. `service.sh` waits for the phone to finish booting, waits 10 more seconds, then runs:
 
-1. `optimize.sh apply`: turns off background Wi-Fi and Bluetooth scanning, Wi-Fi wake-up scan and nearby device scanning.
-2. `debloat.sh apply`: removes or disables the unused preinstalled extras listed under **Automatic debloat**.
+1. `optimize.sh apply`: turns off background Wi-Fi and Bluetooth scanning, Wi-Fi wake-up scan, nearby device scanning and Wi-Fi suggestion notices, and sets the three animation scales to 0.5 (screens open quicker, CPU stays stock).
+2. `debloat.sh revert` only if `debloat.done` exists, to bring back apps removed by older versions. Automatic debloat is gone since v1.3.15.
 
 It never applies the manual switches at boot. CPU speed, RAM, storage, Doze timers, animations and memory values stay at stock values, so the phone stays fast. Both steps stay reversible: **Apply now** runs them at once, **Restore all** brings the apps back, and removing the module puts every saved value back.
 
@@ -58,13 +58,13 @@ The module optimizes the system by itself. `bin/optimize.sh apply` runs at every
 
 Every old value is saved once in `/data/adb/battery_longer_duration/auto.orig/` and `optimize.sh revert` puts all of them back (v1.3.12 calls it once at first boot, and removal calls it too). A value that the phone does not have is skipped. The Web UI has a **System optimization** card with no switches: it shows each of the 2 items as active or not and has an **Apply now** button that runs `optimize.sh apply` again. **v1.3.11** turns off every manual switch except `dark` and `bright` one time at the first boot (marker `/data/adb/battery_longer_duration/reset_v1311.done`), so old slow switches from older versions stop coming back. It also removes the automatic storage trim. If lag continues after v1.3.11, remove the module; it then does nothing. **v1.3.7** added the half-speed animations item; **v1.3.8** removes it, and the stock animation speed comes back at the next boot or Apply now. v1.3.2 removed the camera tweak. v1.3.3 added the Snapdragon 680 auto tuning. Some users found the phone slower after v1.3.3, so v1.3.4 put the CPU boost, cached app pool, storage scheduler and boost kernel values back to stock. Other users found the phone slower since v1.3.0, so **v1.3.5** puts every remaining automatic value back to stock too (app freezer, standby, auto-restriction, adaptive battery, Doze timers, mobile data off with Wi-Fi, Wi-Fi power save, kernel VM, GPU sleep, TCP). **v1.3.9** puts the CPU ramp limits and the storage queue values back to stock and removes the heavy maintenance jobs. The old saved values are restored and removed from `auto.orig` at the next boot or Apply now, so no reinstall is needed. The automatic baseline is applied again at the next boot (safe items only, since v1.3.13).
 
-## Default switches (v1.3.14, manual only)
+## Default switches (v1.3.15, manual only)
 
 All switches are off by default, and none run at boot. The **Reset** button in the UI turns every switch off and puts old values back. v1.3.12 turns off every old switch once at the first boot after the update (including Dark mode and Adaptive brightness) and puts the stock values back. You can turn any of them on in the UI; they then run once, when you tap them.
 
-## Automatic debloat (v1.3.0)
+## Manual debloat (automatic only in v1.3.0–v1.3.14, manual since v1.3.15)
 
-`bin/debloat.sh apply` also runs at every boot (on again since v1.3.13, manual only in v1.3.12). It works on user 0 only, so the APK stays in the read-only system image and every app comes back. It removes (with `pm uninstall -k --user 0`) only safe preinstalled extras:
+`bin/debloat.sh apply` runs only when you tap **Apply now** in the UI (automatic in v1.3.13 and v1.3.14, manual since v1.3.15). It works on user 0 only, so the APK stays in the read-only system image and every app comes back. It removes (with `pm uninstall -k --user 0`) only safe preinstalled extras:
 
 - Carrier app installers: `com.aura.oobe.samsung`, `com.aura.oobe.samsung.gl`, `android.autoinstalls.config.samsung`.
 - Samsung extras: Samsung Free (`com.samsung.android.app.spage`), Bixby Voice / wake word / service / Vision (`com.samsung.android.bixby.agent`, `.wakeup`, `.service`, `com.samsung.android.bixbyvision.framework`, `com.samsung.android.visionintelligence`), Samsung Tips (`com.samsung.android.app.tips`), Samsung Members (`com.samsung.android.voc`), My Galaxy (`com.mygalaxy`), Knox analytics uploader (`com.samsung.android.knox.analytics.uploader`), Samsung Shop (`com.samsung.ecomm.global`), Galaxy Wearable stub (`com.samsung.android.app.watchmanagerstub`), carrier Chrome bookmarks (`com.sec.android.app.chromecustomizations`), preloaded OneDrive (`com.microsoft.skydrive`).

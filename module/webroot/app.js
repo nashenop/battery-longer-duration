@@ -44,6 +44,8 @@
   const AUTO_META = [
     { key: "scan", title: "Background scanning off", sub: "Runs at boot. Wi-Fi and Bluetooth do not scan for nearby networks or devices while idle." },
     { key: "wifiscan", title: "Wi-Fi and nearby scan off", sub: "Turns off the Wi-Fi wake-up scan and nearby device scanning, so the radios sleep more. Wi-Fi speed and notifications stay normal." },
+    { key: "anim", title: "Faster animations", sub: "Sets the three animation scales to 0.5, so screens open quicker. CPU speed stays stock." },
+    { key: "wifinotif", title: "Wi-Fi suggestions off", sub: "Turns off open Wi-Fi network notices and network suggestions, so Wi-Fi scans less." },
   ];
 
   // Packages that bin/debloat.sh removes or disables. Keep in sync with the script.
