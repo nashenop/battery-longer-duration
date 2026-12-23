@@ -10,7 +10,7 @@ if [ "$API" -lt 33 ]; then
 fi
 
 ui_print "- Installing Battery Longer Duration"
-ui_print "- v1.3.13: the safe optimizer runs at boot after the phone starts"
+ui_print "- v1.3.14: lighter system at boot (more unused Samsung extras removed)"
 ui_print "- It turns off background scanning and removes unused preinstalled extras"
 ui_print "- CPU, RAM, storage and animations stay stock; manual switches run only when tapped"
 ui_print "- The first boot from an older version puts old slow values back to stock once"

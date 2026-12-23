@@ -7,7 +7,7 @@ A Magisk / KernelSU / APatch module that gives One UI 5.1 users a battery and RA
 ```
 module.prop            module info (id: battery_longer_duration)
 customize.sh           installer (needs Android 13+)
-service.sh             v1.3.13: runs the safe optimizer and debloat at boot (plus one-time restore from old versions)
+service.sh             v1.3.14: runs the safe optimizer and debloat at boot (plus one-time restore from old versions)
 action.sh              action button: apply the switches you turned on and print state
 uninstall.sh           reverts the optimizer, debloat and every saved tweak, then removes the state folder
 bin/tweaks.sh          controller: on <id> | off <id> | list | reset | apply-all | revert-all | status
@@ -21,7 +21,7 @@ State is kept in `/data/adb/battery_longer_duration/state.conf`. Logs go to `twe
 
 ## Install
 
-1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.13.zip`.
+1. Run `bash build.sh` to make `dist/battery_longer_duration-v1.3.14.zip`.
 2. Flash the zip in the Magisk app (or KernelSU / APatch) and reboot.
 3. Open the Web UI from your root manager. Magisk itself has no WebView, so use one of these:
    - the WebUI X or MMRL app (they open `webroot/` of any installed module),
@@ -30,6 +30,8 @@ State is kept in `/data/adb/battery_longer_duration/state.conf`. Logs go to `twe
 The UI talks to root through `window.ksu.exec()`, which those managers inject. Without it, the page still opens in a normal browser in preview mode: switches only change the estimate and no command runs.
 
 ## Safe optimization at boot since v1.3.13
+
+**v1.3.14** makes the system lighter: the automatic debloat now also removes Samsung Digital Wellbeing, Samsung Cloud, the Mate agent and Smart View (they run in the background). Everything stays reversible with **Restore all**.
 
 v1.3.13 turns the safe optimizer back on at boot. `service.sh` waits for the phone to finish booting, waits 10 more seconds, then runs:
 
@@ -56,7 +58,7 @@ The module optimizes the system by itself. `bin/optimize.sh apply` runs at every
 
 Every old value is saved once in `/data/adb/battery_longer_duration/auto.orig/` and `optimize.sh revert` puts all of them back (v1.3.12 calls it once at first boot, and removal calls it too). A value that the phone does not have is skipped. The Web UI has a **System optimization** card with no switches: it shows each of the 2 items as active or not and has an **Apply now** button that runs `optimize.sh apply` again. **v1.3.11** turns off every manual switch except `dark` and `bright` one time at the first boot (marker `/data/adb/battery_longer_duration/reset_v1311.done`), so old slow switches from older versions stop coming back. It also removes the automatic storage trim. If lag continues after v1.3.11, remove the module; it then does nothing. **v1.3.7** added the half-speed animations item; **v1.3.8** removes it, and the stock animation speed comes back at the next boot or Apply now. v1.3.2 removed the camera tweak. v1.3.3 added the Snapdragon 680 auto tuning. Some users found the phone slower after v1.3.3, so v1.3.4 put the CPU boost, cached app pool, storage scheduler and boost kernel values back to stock. Other users found the phone slower since v1.3.0, so **v1.3.5** puts every remaining automatic value back to stock too (app freezer, standby, auto-restriction, adaptive battery, Doze timers, mobile data off with Wi-Fi, Wi-Fi power save, kernel VM, GPU sleep, TCP). **v1.3.9** puts the CPU ramp limits and the storage queue values back to stock and removes the heavy maintenance jobs. The old saved values are restored and removed from `auto.orig` at the next boot or Apply now, so no reinstall is needed. The automatic baseline is applied again at the next boot (safe items only, since v1.3.13).
 
-## Default switches (v1.3.13)
+## Default switches (v1.3.14, manual only)
 
 All switches are off by default, and none run at boot. The **Reset** button in the UI turns every switch off and puts old values back. v1.3.12 turns off every old switch once at the first boot after the update (including Dark mode and Adaptive brightness) and puts the stock values back. You can turn any of them on in the UI; they then run once, when you tap them.
 
@@ -69,6 +71,7 @@ All switches are off by default, and none run at boot. The **Reset** button in t
 - New in v1.3.6, Samsung background extras: AR Zone / Emoji / stickers (`com.samsung.android.arzone`, `.aremoji`, `.aremojieditor`, `.stickercenter`), SmartThings (`com.samsung.android.oneconnect`), Game Launcher / Game Booster / Game Optimizing Service (`com.samsung.android.game.gamehome`, `.gametools`, `.gos`), Customization Service (`com.samsung.android.rubin.app`), Beacon manager (`com.samsung.android.beaconmanager`).
 - New in v1.3.6, Google background extras: Google feedback (`com.google.android.feedback`), one-time setup (`com.google.android.onetimeinitializer`), partner setup (`com.google.android.partnersetup`), preloaded Google TV / Play Movies (`com.google.android.videos`).
 - New in v1.3.7: Smart Switch helper (`com.samsung.android.smartswitchassistant`), SmartThings geofence (`com.samsung.android.ipsgeofence`) and Digital Wellbeing (`com.google.android.apps.wellbeing`).
+- New in v1.3.14, lighter Samsung extras: Samsung Digital Wellbeing (`com.samsung.android.wellbeing`), Samsung Cloud (`com.samsung.android.scloud`), Mate agent (`com.samsung.android.mateagent`) and Smart View screen cast (`com.samsung.android.smartmirroring`). Samsung Cloud backup stops working; Google backup still works. Smart View stops working; **Restore all** brings both back.
 - Disabled (not removed): Samsung DQA error reports (`com.samsung.android.dqagent`), Samsung diagnostics (`com.sec.android.diagmonagent`) and the McAfee device security scan (`com.samsung.android.sm.devicesecurity`). Samsung diagnostics and the security scan are new in v1.3.7.
 
 Calls, SMS, mobile data, IMS/VoLTE, camera, fingerprint, Galaxy Store, Play Store, One UI Home, Samsung Keyboard, Device care and the Samsung/Google accounts are never touched. Apps you installed from the Play Store are not in the list. Every change is saved in `/data/adb/battery_longer_duration/debloat.done`. **Restore all** in the UI (or `bin/debloat.sh revert`, or removing the module) runs `cmd package install-existing --user 0` for removed apps and `pm enable` for disabled ones. Apps that the phone does not have are skipped. The UI has an **Automatic debloat** card that lists each package and whether it is done.
